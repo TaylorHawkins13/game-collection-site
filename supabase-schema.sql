@@ -81,7 +81,15 @@ create trigger on_auth_user_created
 create table if not exists games (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references profiles(id) on delete cascade,
-  item_type text not null default 'game' check (item_type in ('game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop')),
+  -- Kept in sync with the live production constraint by hand: this file
+  -- is the fresh-install reference, not what production actually runs
+  -- off of (that's this same list plus whatever *-migration.sql files
+  -- have shipped since). It had drifted — 'lego' shipped to production
+  -- via lego-migration.sql back in Sept 2026 but was never back-ported
+  -- here, so a fresh install of this file alone would have silently
+  -- rejected 'lego' as an item_type. Caught and fixed here alongside
+  -- adding 'manga' (manga-migration.sql) in the same pass.
+  item_type text not null default 'game' check (item_type in ('game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga')),
   title text not null,
   platforms text[] not null default '{}',
   genre text default '',
@@ -1587,7 +1595,7 @@ alter policy "Games readable if profile is public or owner"
 -- when updating an existing project)
 -- ============================================================
 
--- Which of the 10 item types this collector actually collects — see
+-- Which of the item types this collector actually collects — see
 -- ROADMAP.md/CHANGELOG.md and components/CollectingPrompt.jsx. Everything
 -- else hides from the Add Item type list, Quick add (search)'s item type
 -- picker, and the dashboard Filters "type" dropdown, reachable again
@@ -1598,9 +1606,16 @@ alter policy "Games readable if profile is public or owner"
 -- explicitly skipped) — that's what gates whether CollectingPrompt shows
 -- on the next dashboard visit; skipping still sets it, just without
 -- narrowing enabled_item_types down from the all-enabled default.
+--
+-- This default array is cosmetic for any account that already exists
+-- (app/dashboard/DashboardClient.jsx falls back to the full CATEGORY_ORDER
+-- list in code whenever enabled_item_types is null/empty, so a brand-new
+-- type showing up here doesn't silently narrow anyone's existing
+-- selection) — but it had still drifted from the CHECK constraint above:
+-- 'lego' was missing here too. Fixed alongside adding 'manga'.
 alter table public.profiles
   add column if not exists enabled_item_types text[] not null default array[
-    'game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop'
+    'game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga'
   ]::text[],
   add column if not exists types_onboarded_at timestamptz;
 

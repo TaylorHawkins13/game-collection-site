@@ -1,4 +1,4 @@
-import { Gamepad2, BookOpen, Layers, DiscAlbum, Book, Clapperboard, CassetteTape, Disc2, Joystick, PersonStanding, Blocks } from 'lucide-react';
+import { Gamepad2, BookOpen, Layers, DiscAlbum, Book, Clapperboard, CassetteTape, Disc2, Joystick, PersonStanding, Blocks, BookOpenText } from 'lucide-react';
 
 // One glyph per collectible type — used on cover placeholders
 // (GameCard/ItemDetailModal/WishlistItemRow) so a missing cover reads as
@@ -24,6 +24,11 @@ const ICONS = {
   console: Joystick,
   funko_pop: PersonStanding,
   lego: Blocks,
+  // Distinct from `book` (a closed Book glyph) and `comic` (BookOpen) —
+  // verified this exists in the installed lucide-react version (^1.47.0)
+  // before using it, same discipline that caught the earlier Spade->Layers
+  // mistake for trading cards (see CHANGELOG.md).
+  manga: BookOpenText,
 };
 
 export default function CategoryIcon({ type, size = 22, className }) {

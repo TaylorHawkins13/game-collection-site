@@ -1,6 +1,6 @@
 # Shelf Life — Collection Tracker (multi-user)
 
-Next.js + Supabase app: accounts, cloud-synced collections (video games, comics, trading cards, vinyl records, books, DVDs, VHS, CDs, consoles, Funko Pops, and LEGO sets), public profiles, follows, comments, trophies, and a community leaderboard.
+Next.js + Supabase app: accounts, cloud-synced collections (video games, comics, trading cards, vinyl records, books, DVDs, VHS, CDs, consoles, Funko Pops, LEGO sets, and Manga), public profiles, follows, comments, trophies, and a community leaderboard.
 
 ## 1. Create a Supabase project (free)
 

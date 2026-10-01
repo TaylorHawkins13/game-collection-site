@@ -38,6 +38,7 @@ const ITEM_TYPE_OPTIONS = [
   { value: 'console', label: 'Console' },
   { value: 'funko_pop', label: 'Funko Pop' },
   { value: 'lego', label: 'LEGO Set' },
+  { value: 'manga', label: 'Manga' },
 ];
 export const KNOWN_ITEM_TYPES = ITEM_TYPE_OPTIONS.map((t) => t.value);
 // Exported so components/QuickAddTextModal.jsx can default its prefill's
@@ -462,6 +463,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
   const isConsole = form.item_type === 'console';
   const isFunko = form.item_type === 'funko_pop';
   const isLego = form.item_type === 'lego';
+  const isManga = form.item_type === 'manga';
   const isMediaLike = isBook || isDvd || isVhs || isCd;
   // DVD and VHS are the same "movie" data underneath — same search
   // source, same field labels — just a different physical format.
@@ -501,6 +503,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     ? 'e.g. Pop!, Pop! Rides, Pop! Deluxe, Pin'
     : isLego
     ? 'e.g. Technic, Speed Champions, Creator Expert, Icons'
+    : isManga
+    ? 'e.g. Shonen, Seinen, Josei'
     : 'e.g. RPG';
 
   // The 2nd jump-nav pill's label and the heading above the type-specific
@@ -529,6 +533,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     ? 'Funko details'
     : isLego
     ? 'LEGO details'
+    : isManga
+    ? 'Manga details'
     : 'Details';
 
   const mediaCreatorLabel = isMovie ? 'Director' : isCd ? 'Artist' : 'Author';
@@ -750,6 +756,42 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     runLegoSearch(form.title);
   }
 
+  // AniList's public GraphQL API — see lib/mangaLookup.js for the query
+  // details and why it's the one actually exercised (Jikan's API was
+  // hitting a real live outage while this was being built). No API key
+  // needed, so unlike Comic Vine/Rebrickable there's no "not configured"
+  // branch to handle — same shape as runMusicSearch/runMovieSearch above.
+  async function runMangaSearch(query) {
+    const q = (query || '').trim();
+    if (!q) return;
+    setSearching(true);
+    setSearchHint('Searching…');
+    try {
+      const res = await fetch(`/api/manga-search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (data.error) {
+        setSearchHint('Search failed — try again in a moment.');
+        setSearchResults([]);
+        return;
+      }
+      const list = data.results || [];
+      setSearchResults(list);
+      setSearchHint(
+        list.length
+          ? `${list.length} result(s) — click one to auto-fill Series/Author/cover (Volume # is still yours to fill in per copy — AniList only tracks manga at the whole-series level)`
+          : 'No matches found on AniList.'
+      );
+    } catch {
+      setSearchHint('Search failed — check your connection.');
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function mangaSearch() {
+    runMangaSearch(form.title);
+  }
+
   function consoleSearch() {
     const q = (form.title || '').trim();
     if (!q) return;
@@ -853,6 +895,16 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
       if (item.creator) set('writer', item.creator);
       if (item.publisher) set('publisher', item.publisher);
       setSearchHint(`Filled from Open Library: ${item.name}`);
+    } else if (item.kind === 'manga') {
+      // Series (card_set) defaults to the same name as Title — same
+      // starting point applyComicResult gives series vs. title, both
+      // editable afterward (e.g. Title "One Piece Vol. 5" with Series
+      // staying the plain "One Piece" for "See full series" matching).
+      // AniList has no per-volume data at all, so Volume # deliberately
+      // isn't touched here — see lib/mangaLookup.js.
+      if (item.name) set('card_set', item.name);
+      if (item.creator) set('writer', item.creator);
+      setSearchHint(`Filled from AniList: ${item.name}`);
     } else if (item.kind === 'movie') {
       if (item.creator) set('writer', item.creator);
       if (item.publisher) set('publisher', item.publisher);
@@ -965,8 +1017,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
       condition: isComic ? '' : form.condition,
       series: isComic ? form.series : '',
       issue_number: isComic ? form.issue_number : '',
-      publisher: isComic || isCard || isVinyl || isMediaLike || isConsole || isFunko || isLego ? form.publisher : '',
-      writer: isComic || isMediaLike ? form.writer : '',
+      publisher: isComic || isCard || isVinyl || isMediaLike || isConsole || isFunko || isLego || isManga ? form.publisher : '',
+      writer: isComic || isMediaLike || isManga ? form.writer : '',
       artist: isComic || isVinyl ? form.artist : '',
       grade: isComic || isCard || isConsole || isFunko || isLego ? form.grade : '',
       is_variant: isComic || isCard || isFunko || isLego ? form.is_variant : false,
@@ -984,8 +1036,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
       built: isLego ? form.built : false,
       format: isVinyl || isMediaLike || isConsole ? form.format : '',
       edition: isVinyl || isMediaLike || isConsole ? form.edition : '',
-      card_set: isCard || isFunko || isLego ? form.card_set : '',
-      card_number: isCard || isFunko || isLego ? form.card_number : '',
+      card_set: isCard || isFunko || isLego || isManga ? form.card_set : '',
+      card_number: isCard || isFunko || isLego || isManga ? form.card_number : '',
       player_name: isCard || isFunko || isLego ? form.player_name : '',
       region: isGame || isConsole ? form.region : '',
       completeness: isGame || isConsole ? form.completeness : '',
@@ -1204,7 +1256,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
               type="text"
               value={form.title}
               onChange={(e) => set('title', e.target.value)}
-              placeholder={isComic ? 'e.g. Amazing Spider-Man' : isGame ? 'e.g. Chrono Trigger' : 'Title'}
+              placeholder={isComic ? 'e.g. Amazing Spider-Man' : isGame ? 'e.g. Chrono Trigger' : isManga ? 'e.g. One Piece' : 'Title'}
               style={{ flex: 1 }}
             />
             {isGame && (
@@ -1247,8 +1299,13 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
                 Search
               </button>
             )}
+            {isManga && (
+              <button type="button" className="btn-ghost" onClick={mangaSearch} disabled={searching}>
+                Search
+              </button>
+            )}
           </div>
-          {(isGame || isCard || isBook || isConsole || isVinyl || isCd || isMovie || isComic || isLego) && searchHint && !platformPick && (
+          {(isGame || isCard || isBook || isConsole || isVinyl || isCd || isMovie || isComic || isLego || isManga) && searchHint && !platformPick && (
             <div className="sub" style={{ marginTop: 4, marginBottom: 0 }}>{searchHint}</div>
           )}
           {platformPick ? (
@@ -1266,7 +1323,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
               </div>
             </div>
           ) : (
-            (isGame || isCard || isBook || isConsole || isVinyl || isCd || isMovie || isComic || isLego) && searchResults.length > 0 && (
+            (isGame || isCard || isBook || isConsole || isVinyl || isCd || isMovie || isComic || isLego || isManga) && searchResults.length > 0 && (
               <div style={{ marginTop: 8, border: '1px solid var(--border)', borderRadius: 8, maxHeight: 220, overflowY: 'auto', background: 'var(--card)' }}>
                 {searchResults.map((r) => (
                   <div
@@ -1665,6 +1722,31 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
                 />
               </div>
             )}
+          </>
+        )}
+
+        {isManga && (
+          <>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="gm-card-set-manga">Series</label>
+                <input id="gm-card-set-manga" type="text" value={form.card_set} onChange={(e) => set('card_set', e.target.value)} placeholder="e.g. One Piece" list="dl-card_set" />
+              </div>
+              <div className="field">
+                <label htmlFor="gm-card-number-manga">Volume #</label>
+                <input id="gm-card-number-manga" type="text" value={form.card_number} onChange={(e) => set('card_number', e.target.value)} placeholder="e.g. #5" />
+              </div>
+            </div>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="gm-writer-manga">Author</label>
+                <input id="gm-writer-manga" type="text" value={form.writer} onChange={(e) => set('writer', e.target.value)} list="dl-writer" />
+              </div>
+              <div className="field">
+                <label htmlFor="gm-publisher-manga">Publisher</label>
+                <input id="gm-publisher-manga" type="text" value={form.publisher} onChange={(e) => set('publisher', e.target.value)} placeholder="e.g. Viz Media, Kodansha, Yen Press" list="dl-publisher" />
+              </div>
+            </div>
           </>
         )}
 
