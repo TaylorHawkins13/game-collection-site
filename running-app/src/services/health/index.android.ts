@@ -1,4 +1,4 @@
-/** Health Connect via react-native-health-connect. Reads HR, resting HR, sleep; writes exercise sessions + route. */
+/** Health Connect via react-native-health-connect. Reads exercise sessions (+ route and HR), resting HR, sleep; writes strength sessions. */
 import {
   aggregateRecord,
   ExerciseType,
@@ -12,7 +12,8 @@ import {
 import { restingHrBaseline } from '../../domain/recovery';
 import { toDateKey } from '../../domain/dates';
 import type { Activity, ImportedRun } from '../../domain/types';
-import { sleepWindow, summarizeHr, type HealthService } from './types';
+import { fromPoints, linearStream } from '../../domain/streams';
+import { sleepWindow, type HealthService } from './types';
 
 let ready = false;
 async function ensureInit(): Promise<boolean> {
@@ -41,8 +42,6 @@ export const health: HealthService = {
         { accessType: 'read', recordType: 'ExerciseSession' },
         { accessType: 'read', recordType: 'Distance' },
         { accessType: 'write', recordType: 'ExerciseSession' },
-        { accessType: 'write', recordType: 'Distance' },
-        { accessType: 'write', recordType: 'ExerciseRoute' },
       ]);
       return granted.length > 0;
     } catch {
@@ -66,26 +65,6 @@ export const health: HealthService = {
         restingHr: values.length ? Math.round(values[values.length - 1]) : undefined,
         restingHrBaseline: restingHrBaseline(values),
       };
-    } catch {
-      return null;
-    }
-  },
-  heartRateDuring: async (startMs, endMs) => {
-    if (!(await ensureInit())) return null;
-    try {
-      const hr = await readRecords('HeartRate', { timeRangeFilter: between(new Date(startMs), new Date(endMs)) });
-      return summarizeHr(hr.records.flatMap((r) => r.samples.map((s) => s.beatsPerMinute)));
-    } catch {
-      return null;
-    }
-  },
-  latestHeartRate: async (sinceMs) => {
-    if (!(await ensureInit())) return null;
-    try {
-      const hr = await readRecords('HeartRate', { timeRangeFilter: between(new Date(sinceMs), new Date()), ascendingOrder: false, pageSize: 1 });
-      const samples = hr.records.flatMap((r) => r.samples).sort((x, y) => Date.parse(y.time) - Date.parse(x.time));
-      const s = samples[0];
-      return s && Date.now() - Date.parse(s.time) < 60_000 ? Math.round(s.beatsPerMinute) : null;
     } catch {
       return null;
     }
@@ -128,35 +107,34 @@ export const health: HealthService = {
       return [];
     }
   },
+  runStream: async (run) => {
+    if (!(await ensureInit())) return null;
+    try {
+      const end = new Date(run.startedAt + run.durationSec * 1000 + 60_000);
+      const hr = await readRecords('HeartRate', { timeRangeFilter: between(new Date(run.startedAt - 30_000), end) });
+      const hrSamples = hr.records.flatMap((r) => r.samples.map((x) => ({ t: Date.parse(x.time), bpm: x.beatsPerMinute })));
+      if (!run.treadmill && run.externalId) {
+        // The route comes with the session when the user has allowed route access (it's never prompted for in bulk).
+        const ses = await readRecords('ExerciseSession', { timeRangeFilter: between(new Date(run.startedAt - 1000), end) });
+        const rec = ses.records.find((r) => r.metadata?.id === run.externalId);
+        const route = rec?.exerciseRoute?.route ?? [];
+        if (route.length > 10) {
+          return fromPoints(
+            route.map((l) => ({ t: Date.parse(l.time), lat: l.latitude, lng: l.longitude, alt: (l.altitude as unknown as { inMeters?: number } | undefined)?.inMeters ?? null })),
+            hrSamples,
+          );
+        }
+      }
+      return run.distanceM ? linearStream(run.startedAt, run.durationSec, run.distanceM, hrSamples) : null;
+    } catch {
+      return null;
+    }
+  },
   writeWorkout: async (a: Activity) => {
-    if (!(await ensureInit())) return false;
-    const startTime = new Date(a.startedAt).toISOString();
-    const endTime = new Date(a.endedAt).toISOString();
+    if (!(await ensureInit()) || a.kind !== 'strength') return false;
     try {
       await insertRecords([
-        {
-          recordType: 'ExerciseSession',
-          startTime,
-          endTime,
-          exerciseType:
-            a.kind === 'strength' ? ExerciseType.STRENGTH_TRAINING : a.treadmill ? ExerciseType.RUNNING_TREADMILL : ExerciseType.RUNNING,
-          title: a.title,
-          ...(a.route && a.route.length > 1
-            ? {
-                exerciseRoute: {
-                  route: a.route.map((p) => ({
-                    time: new Date(p.t).toISOString(),
-                    latitude: p.lat,
-                    longitude: p.lng,
-                    ...(p.alt != null ? { altitude: { value: p.alt, unit: 'meters' as const } } : {}),
-                  })),
-                },
-              }
-            : {}),
-        },
-        ...(a.distanceM
-          ? [{ recordType: 'Distance' as const, startTime, endTime, distance: { value: a.distanceM, unit: 'meters' as const } }]
-          : []),
+        { recordType: 'ExerciseSession', startTime: new Date(a.startedAt).toISOString(), endTime: new Date(a.endedAt).toISOString(), exerciseType: ExerciseType.STRENGTH_TRAINING, title: a.title },
       ]);
       return true;
     } catch {

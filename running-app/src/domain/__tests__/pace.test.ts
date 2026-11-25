@@ -2,7 +2,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fiveKEquivalent, formatTime, isPlausible, pacesFor, parseTime, predictTime, riegel, suggestedGoalTime } from '../pace.ts';
-import { buildCues } from '../cues.ts';
 import { defaultProfile } from '../engine.ts';
 import { createPlan, generateWeek, startingStep } from '../plan.ts';
 import { easeSession } from '../adaptation.ts';
@@ -76,14 +75,6 @@ test('easing a workout turns it into an easy run', () => {
   const e = easeSession(q);
   assert.equal(e.runType, 'easy');
   assert.equal(e.workout, undefined);
-});
-
-test('workout cues mention effort and the PB target pace', () => {
-  const q = generateWeek(profile(), 1, TODAY, 12, 'hold').sessions.find((s) => s.workout)!;
-  const cues = buildCues(q, 'consistent', '5 minutes 21 seconds per kilometer');
-  assert.match(cues[1].text, /Comfortably hard/);
-  assert.match(cues[1].text, /5 minutes 21/);
-  assert.equal(cues[cues.length - 1].kind, 'end');
 });
 
 test('a recent long-race PB starts seasoned runners a step higher; more goals have caps', () => {

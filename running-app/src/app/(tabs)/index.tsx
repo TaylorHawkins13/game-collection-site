@@ -83,7 +83,7 @@ export default function Home() {
         <Card style={{ borderLeftColor: c.accent, borderLeftWidth: 4 }}>
           <H3>Browser preview</H3>
           <Small>
-            Tap through the real app logic here. GPS distance, Apple Health, voice cues and reminders only work in the iPhone app. Runs here record time only.
+            Tap through the real app logic here. Syncing from Apple Health and Strava only works in the phone app — import a GPX or TCX file from Sync to try the analysis.
           </Small>
         </Card>
       ) : null}
@@ -115,7 +115,7 @@ export default function Home() {
             </Small>
           ))}
           <Button kind="secondary" title="Start today instead" onPress={() => actions.setPlanStart(today)} />
-          <Small>Fancy a run before then? Use Record — it counts as an extra.</Small>
+          <Small>Running before then? Anything you record in your usual app still syncs and counts as an extra.</Small>
         </Card>
       ) : null}
 
@@ -261,7 +261,7 @@ export default function Home() {
         </Card>
       ) : null}
 
-      <Button kind="ghost" title="Go for an extra easy run" onPress={() => router.push('/session/free')} />
+      <Button kind="ghost" title={app.lastAutoImport ? `Last synced ${new Date(app.lastAutoImport).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · Sync now` : 'Sync your runs'} onPress={() => router.push('/sync')} />
     </Screen>
   );
 }

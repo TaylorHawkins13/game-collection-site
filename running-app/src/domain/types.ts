@@ -70,12 +70,11 @@ export interface Profile {
   goalTimeSec?: number;
   /** 'adaptive' (default): Steady builds and adapts the plan. 'custom': the user's own weekly plan. */
   planMode?: 'adaptive' | 'custom';
-  /** Bluetooth heart-rate strap remembered for runs. */
-  hrDevice?: { id: string; name: string };
   /** Strava connection (tokens live in the device's secure store, not here). */
-  strava?: { athlete: string; autoUpload: boolean };
-  /** Lock-screen / notification live stats during runs. */
-  liveStats?: boolean;
+  strava?: { athlete: string; autoUpload?: boolean };
+  /** Heart-rate max / resting for zones and load (auto-detected from runs if unset). */
+  hrMax?: number;
+  hrRest?: number;
   customWeek?: CustomSlot[];
   /** Experienced/consistent runners may opt into one light quality session (strides). */
   includeQuality: boolean;
@@ -87,9 +86,6 @@ export interface Profile {
   units: Units;
   /** Hide the first/last stretch of routes on maps and exports. */
   hideRouteEnds: boolean;
-  audioCues: boolean;
-  /** Announce each km/mi split. */
-  splitAnnouncements: boolean;
   morningReminder: { enabled: boolean; hour: number; minute: number };
   afternoonNudge: { enabled: boolean; hour: number; minute: number };
   createdAt: DateKey;
@@ -200,7 +196,9 @@ export interface Activity {
   hrSource?: 'strap' | 'health';
   stravaId?: string;
   /** Recorded on a watch / another app and counted here. */
-  importedFrom?: ImportedRun['source'];
+  importedFrom?: ImportedRun['source'] | 'file';
+  analysis?: import('./streams.ts').RunAnalysis;
+  streamId?: string;
   feel?: Feel;
   soreness?: Soreness;
   xpEarned: number;
@@ -294,7 +292,7 @@ export interface Fitness {
 /** A past run pulled in from Apple Health, Health Connect or Strava. Never earns XP or counts toward the plan. */
 export interface ImportedRun {
   id: string;
-  source: 'apple_health' | 'health_connect' | 'strava';
+  source: 'apple_health' | 'health_connect' | 'strava' | 'file';
   externalId: string;
   date: DateKey;
   startedAt: number;
@@ -307,6 +305,12 @@ export interface ImportedRun {
   kind?: 'run' | 'strength';
   /** Set when this run was counted as a session in Steady. */
   countedActivityId?: string;
+  /** Computed once at import from the run's stream (pace, HR, splits, best efforts, load…). */
+  analysis?: import('./streams.ts').RunAnalysis;
+  /** Key of the stored stream file (charts, deep dive). */
+  streamId?: string;
+  /** We asked the source for detail and it had none (don't keep asking). */
+  analysisTried?: boolean;
 }
 
 /** A watch run we think matches a planned session, waiting for a yes/no. */

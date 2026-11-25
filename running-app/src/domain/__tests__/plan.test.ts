@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { defaultProfile } from '../engine.ts';
 import { createPlan, generateWeek, LADDER, nextStep, runDates, startingStep, walkRunMinutes } from '../plan.ts';
 import { adaptAfterFeedback, directiveFor, easeSession } from '../adaptation.ts';
-import { buildCues, walkRunPhase } from '../cues.ts';
 import type { Activity, ExperienceLevel } from '../types.ts';
 
 const TODAY = '2026-01-05';
@@ -111,14 +110,3 @@ test('easing a walk-run steps back one rung; continuous runs shrink ~20%', () =>
   assert.equal(easeSession(easy).durationMin, 25);
 });
 
-test('walk-run cues line up with phases', () => {
-  const s = createPlan(profile('new', 0), TODAY).weeks[0].sessions[0];
-  const cues = buildCues(s, 'new');
-  assert.equal(cues[0].atSec, 0);
-  assert.ok(cues.some((c) => c.text.startsWith('Run for 30 seconds')));
-  assert.equal(cues[cues.length - 1].kind, 'end');
-  assert.equal(walkRunPhase(s.walkRun!, 10).phase, 'warmup');
-  assert.equal(walkRunPhase(s.walkRun!, 185).phase, 'run');
-  assert.equal(walkRunPhase(s.walkRun!, 215).phase, 'walk');
-  assert.equal(walkRunPhase(s.walkRun!, 99999).phase, 'done');
-});

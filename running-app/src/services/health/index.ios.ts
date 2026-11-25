@@ -1,16 +1,17 @@
-/** Apple Health via react-native-health. Reads HR, resting HR, sleep; writes workouts. */
+/** Apple Health via react-native-health. Reads workouts (+ route and HR), resting HR, sleep; writes strength sessions. */
 import Constants from 'expo-constants';
 import AppleHealthKit, { type HealthKitPermissions, type HealthValue } from 'react-native-health';
 import { restingHrBaseline } from '../../domain/recovery';
 import { toDateKey } from '../../domain/dates';
 import type { Activity, ImportedRun } from '../../domain/types';
 import { unavailableHealth as unavailable } from './unavailable';
-import { sleepWindow, summarizeHr, type HealthService } from './types';
+import { fromPoints, linearStream } from '../../domain/streams';
+import { sleepWindow, type HealthService } from './types';
 
 const P = AppleHealthKit.Constants.Permissions;
 const permissions: HealthKitPermissions = {
   permissions: {
-    read: [P.HeartRate, P.RestingHeartRate, P.SleepAnalysis, P.Workout, P.StepCount, P.DistanceWalkingRunning],
+    read: [P.HeartRate, P.RestingHeartRate, P.SleepAnalysis, P.Workout, P.WorkoutRoute, P.DistanceWalkingRunning],
     write: [P.Workout],
   },
 };
@@ -55,23 +56,6 @@ const appleHealth: HealthService = {
       restingHrBaseline: restingHrBaseline(values),
     };
   },
-  heartRateDuring: async (startMs, endMs) => {
-    const hr = await call<HealthValue[]>((cb) =>
-      AppleHealthKit.getHeartRateSamples(
-        { startDate: new Date(startMs).toISOString(), endDate: new Date(endMs).toISOString(), ascending: true },
-        cb,
-      ),
-    );
-    return summarizeHr((hr ?? []).map((v) => v.value));
-  },
-  latestHeartRate: async (sinceMs) => {
-    const hr = await call<HealthValue[]>((cb) =>
-      AppleHealthKit.getHeartRateSamples({ startDate: new Date(sinceMs).toISOString(), endDate: new Date().toISOString(), ascending: false, limit: 1 }, cb),
-    );
-    const v = hr?.[0];
-    // Only trust it if it's fresh (last 60 s).
-    return v && Date.now() - Date.parse(v.endDate) < 60_000 ? Math.round(v.value) : null;
-  },
   importRuns: async (sinceMs) => {
     type W = { id?: string; activityName?: string; distance?: number; start: string; end: string; sourceId?: string; sourceName?: string };
     const ws = await call<W[]>((cb) =>
@@ -96,12 +80,32 @@ const appleHealth: HealthService = {
         };
       });
   },
+  runStream: async (run) => {
+    const end = run.startedAt + run.durationSec * 1000 + 60_000;
+    const hr = await call<HealthValue[]>((cb) =>
+      AppleHealthKit.getHeartRateSamples({ startDate: new Date(run.startedAt - 30_000).toISOString(), endDate: new Date(end).toISOString(), ascending: true, limit: 20000 }, cb),
+    );
+    const hrSamples = (hr ?? []).map((v) => ({ t: Date.parse(v.startDate), bpm: v.value }));
+    if (!run.treadmill && run.externalId) {
+      const route = await call<{ data?: { locations?: { latitude: number; longitude: number; altitude: number; timestamp: string }[] } }>((cb) =>
+        AppleHealthKit.getWorkoutRouteSamples({ id: run.externalId }, cb as never),
+      );
+      const locs = route?.data?.locations ?? [];
+      if (locs.length > 10) {
+        return fromPoints(
+          locs.map((l) => ({ t: Date.parse(l.timestamp), lat: l.latitude, lng: l.longitude, alt: l.altitude })),
+          hrSamples,
+        );
+      }
+    }
+    return run.distanceM ? linearStream(run.startedAt, run.durationSec, run.distanceM, hrSamples) : null;
+  },
   writeWorkout: async (a: Activity) => {
+    if (a.kind !== 'strength') return false;
     const options = {
-      type: a.kind === 'run' ? AppleHealthKit.Constants.Activities.Running : AppleHealthKit.Constants.Activities.FunctionalStrengthTraining,
+      type: AppleHealthKit.Constants.Activities.FunctionalStrengthTraining,
       startDate: new Date(a.startedAt).toISOString(),
       endDate: new Date(a.endedAt).toISOString(),
-      ...(a.distanceM ? { distance: a.distanceM, distanceUnit: 'meter' } : {}),
     };
     // Energy is deliberately omitted: we don't estimate calories.
     const res = await call<HealthValue>((cb) => AppleHealthKit.saveWorkout(options as never, cb));

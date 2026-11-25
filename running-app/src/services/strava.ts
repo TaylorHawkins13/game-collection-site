@@ -1,16 +1,14 @@
 /**
- * Strava: connect, upload runs, import history. Off unless the build has
+ * Strava: connect, import activities and their streams (pace, HR, altitude, GPS). Off unless the build has
  * EXPO_PUBLIC_STRAVA_CLIENT_ID and EXPO_PUBLIC_STRAVA_TOKEN_URL (the strava-token
  * edge function). Tokens are kept in the device's secure store.
  */
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
-import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { toDateKey } from '../domain/dates';
-import { trimRouteEnds } from '../domain/gps';
-import { toGpx } from '../domain/gpx';
-import type { Activity, ImportedRun } from '../domain/types';
+import { fromPoints, type Stream } from '../domain/streams';
+import type { ImportedRun } from '../domain/types';
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_STRAVA_CLIENT_ID;
 const TOKEN_URL = process.env.EXPO_PUBLIC_STRAVA_TOKEN_URL || 'https://kjbguadmsmygiupzbhhy.supabase.co/functions/v1/strava-token';
@@ -46,7 +44,7 @@ export async function connectStrava(): Promise<string> {
   if (!stravaConfigured()) throw new Error('Strava isn’t set up in this build yet.');
   const url =
     `https://www.strava.com/oauth/mobile/authorize?client_id=${encodeURIComponent(CLIENT_ID!)}` +
-    `&redirect_uri=${encodeURIComponent(REDIRECT)}&response_type=code&approval_prompt=auto&scope=${encodeURIComponent('read,activity:read_all,activity:write')}`;
+    `&redirect_uri=${encodeURIComponent(REDIRECT)}&response_type=code&approval_prompt=auto&scope=${encodeURIComponent('read,activity:read_all')}`;
   const res = await WebBrowser.openAuthSessionAsync(url, REDIRECT);
   if (res.type !== 'success') throw new Error('Strava connection was cancelled.');
   const params = new URL(res.url).searchParams;
@@ -54,7 +52,7 @@ export async function connectStrava(): Promise<string> {
   const code = params.get('code');
   const scope = params.get('scope') ?? '';
   if (!code) throw new Error('Strava didn’t return a code.');
-  if (!scope.includes('activity:write')) throw new Error('Please allow Steady to upload activities, then try again.');
+  if (!scope.includes('activity:read')) throw new Error('Please allow Steady to read your activities, then try again.');
   const t = await exchange({ code });
   await save(t);
   return t.athlete?.firstname ?? 'Strava athlete';
@@ -77,48 +75,6 @@ export async function disconnectStrava(): Promise<void> {
     // already disconnected / offline — still forget locally
   }
   await SecureStore.deleteItemAsync(KEY);
-}
-
-/** Upload a finished run. Returns the Strava upload/activity id. */
-export async function uploadToStrava(a: Activity, opts: { hideRouteEnds: boolean; description?: string }): Promise<string> {
-  const token = await accessToken();
-  const name = a.title;
-  const description = opts.description ?? 'Recorded with Steady';
-  const route = a.route && a.route.length > 1 ? (opts.hideRouteEnds ? trimRouteEnds(a.route) : a.route) : [];
-  if (route.length > 1) {
-    const file = new File(Paths.cache, `steady-${a.id}.gpx`);
-    file.write(toGpx(a, route));
-    const form = new FormData();
-    form.append('file', { uri: file.uri, name: `steady-${a.id}.gpx`, type: 'application/gpx+xml' } as unknown as Blob);
-    form.append('data_type', 'gpx');
-    form.append('name', name);
-    form.append('description', description);
-    form.append('external_id', `steady-${a.id}`);
-    form.append('sport_type', 'Run');
-    const r = await fetch(`${API}/uploads`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
-    const data = await r.json().catch(() => ({}));
-    try {
-      file.delete();
-    } catch {
-      // temp file; fine to leave
-    }
-    if (!r.ok) throw new Error(data?.error ?? data?.message ?? 'Strava upload failed.');
-    return String(data.id_str ?? data.id);
-  }
-  // No GPS (treadmill / strength): a manual activity.
-  const body = new URLSearchParams({
-    name,
-    sport_type: a.kind === 'strength' ? 'WeightTraining' : 'Run',
-    start_date_local: new Date(a.startedAt).toISOString(),
-    elapsed_time: String(Math.round(a.durationSec)),
-    description,
-    ...(a.distanceM ? { distance: String(Math.round(a.distanceM)) } : {}),
-    ...(a.treadmill ? { trainer: '1' } : {}),
-  });
-  const r = await fetch(`${API}/activities`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data?.message ?? 'Strava upload failed.');
-  return String(data.id);
 }
 
 /** Runs from Strava since `sinceMs` (paged, up to 600). */
@@ -145,7 +101,6 @@ export async function importFromStrava(sinceMs: number): Promise<ImportedRun[]> 
       const isRun = ['Run', 'TrailRun', 'VirtualRun'].includes(t);
       const isStrength = ['WeightTraining', 'Workout', 'Crossfit', 'Yoga', 'Pilates'].includes(t);
       if (!isRun && !isStrength) continue;
-      if (x.external_id?.startsWith('steady-')) continue; // our own uploads
       const startedAt = Date.parse(x.start_date);
       out.push({
         id: `sv-${x.id}`,
@@ -164,4 +119,23 @@ export async function importFromStrava(sinceMs: number): Promise<ImportedRun[]> 
     if (list.length < 200) break;
   }
   return out;
+}
+
+/** Full stream for one Strava activity. Costs one API request (Strava allows 100 per 15 min). */
+export async function stravaStream(activityId: string): Promise<Stream | null> {
+  const token = await accessToken();
+  const r = await fetch(`${API}/activities/${activityId}/streams?keys=time,distance,heartrate,altitude,latlng&key_by_type=true`, { headers: { Authorization: `Bearer ${token}` } });
+  if (r.status === 429) throw new Error('rate_limited');
+  if (!r.ok) return null;
+  const data = (await r.json()) as Record<string, { data: unknown[] } | undefined>;
+  const time = data.time?.data as number[] | undefined;
+  const dist = data.distance?.data as number[] | undefined;
+  if (!time?.length || !dist?.length) return null;
+  const hr = data.heartrate?.data as number[] | undefined;
+  const alt = data.altitude?.data as number[] | undefined;
+  const ll = data.latlng?.data as [number, number][] | undefined;
+  return fromPoints(
+    time.map((t, i) => ({ t: t * 1000, d: dist[i], alt: alt?.[i] ?? null, lat: ll?.[i]?.[0], lng: ll?.[i]?.[1] })),
+    hr ? time.map((t, i) => ({ t: t * 1000, bpm: hr[i] })) : [],
+  );
 }

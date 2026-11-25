@@ -61,7 +61,7 @@ export function SessionCard({
       {session.note ? <Small style={{ fontStyle: 'italic' }}>{session.note}</Small> : null}
       {!done && !paused ? (
         <View style={{ gap: space.sm, marginTop: space.sm }}>
-          <Button title={session.runType === 'race' ? 'Start race' : session.kind === 'run' ? 'Start run' : 'Start session'} big={!compact} onPress={() => router.push(`/session/${session.id}`)} />
+          <Button title={session.runType === 'race' ? 'Race details' : session.kind === 'run' ? 'View session' : 'Start session'} big={!compact} onPress={() => router.push(`/session/${session.id}`)} />
           {onSwap || onMoveTomorrow ? (
             <Row style={{ justifyContent: 'center' }}>
               {onSwap ? <Button kind="ghost" title="Swap for mobility" onPress={onSwap} /> : null}

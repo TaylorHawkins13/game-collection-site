@@ -6,8 +6,7 @@ export const unavailableHealth: HealthService = {
   isAvailable: async () => false,
   connect: async () => false,
   readRecovery: async () => null,
-  heartRateDuring: async () => null,
   writeWorkout: async () => false,
-  latestHeartRate: async () => null,
+  runStream: async () => null,
   importRuns: async () => [],
 };

@@ -17,7 +17,8 @@ import { addXp, applyDecay, newRankState, rankOf, reevaluate, softResetDivision 
 import { inFinalTwoWeeks, nextSeason, seasonById, seasonFor } from './season.ts';
 import { mobilityFallback } from './strength.ts';
 import { runXp, sessionXp, XP, type XpPart } from './xp.ts';
-import { averageRepPace } from './reps.ts';
+import { averageRepPace, repStatsFromStream } from './reps.ts';
+import { routeFromStream, type RunAnalysis, type Stream } from './streams.ts';
 import type {
   Activity,
   AppState,
@@ -40,6 +41,7 @@ import type {
   Soreness,
   WeeklyFrequency,
   XpReason,
+  RoutePoint,
 } from './types.ts';
 
 export interface Result {
@@ -100,8 +102,6 @@ export function defaultProfile(a: OnboardingAnswers, today: DateKey): Profile {
     preferredDays: [],
     units: 'km',
     hideRouteEnds: true,
-    audioCues: true,
-    splitAnnouncements: a.level === 'consistent' || a.level === 'experienced',
     morningReminder: { enabled: true, hour: 8, minute: 0 },
     afternoonNudge: { enabled: false, hour: 16, minute: 30 },
     createdAt: today,
@@ -676,7 +676,7 @@ export function removeRace(state: AppState, raceId: string, today: DateKey): App
 }
 
 /** Import past runs. Sets fitness from them when there's no PB-based estimate yet, or when they show you're clearly fitter. */
-export function importHistory(state: AppState, incoming: ImportedRun[], today: DateKey): Result & { added: number } {
+export function importHistory(state: AppState, incoming: ImportedRun[], today: DateKey, streams: Record<string, Stream> = {}): Result & { added: number } {
   const events: EngineEvent[] = [];
   const { runs, added } = mergeImports(state, incoming);
   let s: AppState = { ...state, importedRuns: runs };
@@ -689,7 +689,7 @@ export function importHistory(state: AppState, incoming: ImportedRun[], today: D
   for (const r of [...runs].filter((x) => !x.countedActivityId).sort((x, y) => x.startedAt - y.startedAt)) {
     const m = matchImportedRun(s, r, today);
     if (!m) continue;
-    const c = countImportedRun(s, r.id, m.session?.id ?? null, today);
+    const c = countImportedRun(s, r.id, m.session?.id ?? null, today, streams[r.id]);
     s = c.state;
     events.push(...c.events);
   }
@@ -704,32 +704,45 @@ export function importHistory(state: AppState, incoming: ImportedRun[], today: D
   return { state: s, events, added };
 }
 
-const SOURCE_NAME = { apple_health: 'Apple Health', health_connect: 'Health Connect', strava: 'Strava' } as const;
+/** Keep at most ~300 points for maps stored in state. */
+function thinRoute<T>(pts: T[], max = 300): T[] | undefined {
+  if (pts.length < 2) return undefined;
+  if (pts.length <= max) return pts;
+  const step = (pts.length - 1) / (max - 1);
+  return Array.from({ length: max }, (_, i) => pts[Math.round(i * step)]);
+}
+
+const SOURCE_NAME = { apple_health: 'Apple Health', health_connect: 'Health Connect', strava: 'Strava', file: 'an imported file' } as const;
 
 /** Count an imported (watch) run as a planned session — or as an extra run when sessionId is null. */
-export function countImportedRun(state: AppState, importedRunId: string, sessionId: string | null, today: DateKey): Result & { activityId?: string } {
+export function countImportedRun(state: AppState, importedRunId: string, sessionId: string | null, today: DateKey, stream?: Stream): Result & { activityId?: string } {
   const run = (state.importedRuns ?? []).find((r) => r.id === importedRunId);
   if (!run || run.countedActivityId) return { state, events: [] };
+  const planned = sessionId ? findSession(state, sessionId)?.session : undefined;
+  const a = run.analysis;
   const r = completeSession(
     state,
     {
       plannedSessionId: sessionId ?? undefined,
       kind: run.kind ?? 'run',
-      title: sessionId ? findSession(state, sessionId)?.session.title ?? run.title : run.title,
+      title: planned?.title ?? run.title,
       startedAt: run.startedAt,
-      endedAt: run.startedAt + run.durationSec * 1000,
-      durationSec: run.durationSec,
-      distanceM: run.distanceM,
+      endedAt: run.startedAt + (a?.elapsedSec ?? run.durationSec) * 1000,
+      durationSec: a?.movingSec ?? run.durationSec,
+      distanceM: a?.distanceM ?? run.distanceM,
       treadmill: run.treadmill,
-      avgHr: run.avgHr,
-      hrSource: run.avgHr ? 'health' : undefined,
+      avgHr: a?.avgHr ?? run.avgHr,
+      maxHr: a?.maxHr,
+      hrSource: (a?.avgHr ?? run.avgHr) ? 'health' : undefined,
+      splits: a?.splits.map((x) => ({ index: x.index, distanceM: x.distanceM, durationSec: x.durationSec })),
+      reps: planned?.workout && stream ? repStatsFromStream(stream, planned.workout) : undefined,
     },
     run.date,
   );
   const activityId = r.activity.id;
   let s: AppState = {
     ...r.state,
-    activities: r.state.activities.map((a) => (a.id === activityId ? { ...a, importedFrom: run.source, healthSynced: true, stravaId: run.source === 'strava' ? run.externalId : a.stravaId ?? 'external' } : a)),
+    activities: r.state.activities.map((x) => (x.id === activityId ? { ...x, importedFrom: run.source, analysis: run.analysis, streamId: run.streamId, route: stream && !run.treadmill ? thinRoute(routeFromStream(stream)) : x.route, healthSynced: true, stravaId: run.source === 'strava' ? run.externalId : x.stravaId ?? 'external' } : x)),
     importedRuns: (r.state.importedRuns ?? []).map((x) => (x.id === run.id ? { ...x, countedActivityId: activityId } : x)),
     pendingMatches: (r.state.pendingMatches ?? []).filter((p) => p.importedRunId !== run.id),
   };
@@ -821,5 +834,31 @@ export function lifetimeStats(state: AppState) {
     totalXp: state.xpLog.reduce((sum, e) => sum + e.amount, 0),
     importedRuns: (state.importedRuns ?? []).length,
     importedDistanceM: (state.importedRuns ?? []).reduce((sum, r) => sum + (r.distanceM ?? 0), 0),
+  };
+}
+
+/** Attach a computed analysis (and stored stream) to an already-imported run, and to its counted activity. */
+export function attachAnalysis(state: AppState, importedRunId: string, analysis: RunAnalysis | null, streamId?: string, route?: RoutePoint[]): AppState {
+  const run = (state.importedRuns ?? []).find((r) => r.id === importedRunId);
+  if (!run) return state;
+  if (!analysis) return { ...state, importedRuns: (state.importedRuns ?? []).map((r) => (r.id === importedRunId ? { ...r, analysisTried: true } : r)) };
+  return {
+    ...state,
+    importedRuns: (state.importedRuns ?? []).map((r) => (r.id === importedRunId ? { ...r, analysis, streamId, avgHr: r.avgHr ?? analysis.avgHr } : r)),
+    activities: run.countedActivityId
+      ? state.activities.map((a) =>
+          a.id === run.countedActivityId
+            ? {
+                ...a,
+                analysis,
+                streamId,
+                avgHr: a.avgHr ?? analysis.avgHr,
+                maxHr: a.maxHr ?? analysis.maxHr,
+                splits: a.splits?.length ? a.splits : analysis.splits.map((x) => ({ index: x.index, distanceM: x.distanceM, durationSec: x.durationSec })),
+                route: a.route?.length ? a.route : route ? thinRoute(route) : undefined,
+              }
+            : a,
+        )
+      : state.activities,
   };
 }

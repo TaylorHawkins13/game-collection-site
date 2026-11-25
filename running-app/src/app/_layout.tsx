@@ -1,4 +1,3 @@
-import '../services/locationTracking'; // defines the background GPS task at startup
 import { registerAutoImport, runAutoImport } from '../services/autoImport'; // defines the watch-run check task
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
@@ -66,13 +65,13 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShadowVisible: false, headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="session/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="session/[id]" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="summary/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
-        <Stack.Screen name="history/[id]" options={{ title: 'Session' }} />
+        <Stack.Screen name="history/[id]" options={{ title: 'Run' }} />
         <Stack.Screen name="race/[id]" options={{ title: 'Race', presentation: 'modal' }} />
         <Stack.Screen name="share/[id]" options={{ title: 'Share', presentation: 'modal' }} />
         <Stack.Screen name="friends" options={{ title: 'Friends' }} />
-        <Stack.Screen name="devices" options={{ title: 'Heart-rate strap', presentation: 'modal' }} />
+        <Stack.Screen name="sync" options={{ title: 'Sync', presentation: 'modal' }} />
       </Stack>
     </SafeAreaProvider>
   );

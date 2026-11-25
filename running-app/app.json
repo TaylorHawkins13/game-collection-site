@@ -15,16 +15,7 @@
     "ios": {
       "bundleIdentifier": "com.taylorhawkins13.steady",
       "supportsTablet": false,
-      "infoPlist": {
-        "UIBackgroundModes": [
-          "location",
-          "audio",
-          "bluetooth-central"
-        ],
-        "NSLocationWhenInUseUsageDescription": "Steady uses your location to record distance, pace and your route during runs.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow \u201cAlways\u201d so Steady can keep recording your run with the screen off or while you use other apps. Location is only used during a run.",
-        "NSBluetoothAlwaysUsageDescription": "Steady connects to your Bluetooth heart-rate strap to show live heart rate during runs."
-      }
+      "infoPlist": {}
     },
     "android": {
       "package": "com.taylorhawkins13.steady",
@@ -36,22 +27,14 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION",
         "POST_NOTIFICATIONS",
         "android.permission.health.READ_HEART_RATE",
         "android.permission.health.READ_RESTING_HEART_RATE",
         "android.permission.health.READ_SLEEP",
         "android.permission.health.READ_EXERCISE",
         "android.permission.health.WRITE_EXERCISE",
-        "android.permission.health.WRITE_EXERCISE_ROUTE",
-        "android.permission.health.WRITE_DISTANCE",
-        "BLUETOOTH_SCAN",
-        "BLUETOOTH_CONNECT",
-        "android.permission.health.READ_DISTANCE"
+        "android.permission.health.READ_DISTANCE",
+        "android.permission.health.READ_EXERCISE_ROUTES"
       ]
     },
     "web": {
@@ -70,16 +53,6 @@
         }
       ],
       [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "Steady uses your location to record distance, pace and your route during runs.",
-          "locationAlwaysAndWhenInUsePermission": "Allow \u201cAlways\u201d so Steady can keep recording your run with the screen off. Location is only used during a run.",
-          "isIosBackgroundLocationEnabled": true,
-          "isAndroidBackgroundLocationEnabled": true,
-          "isAndroidForegroundServiceEnabled": true
-        }
-      ],
-      [
         "expo-notifications",
         {
           "color": "#2F7D62"
@@ -88,23 +61,11 @@
       [
         "react-native-health",
         {
-          "healthSharePermission": "Steady reads heart rate, resting heart rate and sleep to show post-run heart rate and suggest easier days when you need them.",
-          "healthUpdatePermission": "Steady saves your completed runs and strength sessions as workouts."
+          "healthSharePermission": "Steady reads your running workouts, their routes and heart rate to analyse your training, plus resting heart rate and sleep to suggest easier days when you need them.",
+          "healthUpdatePermission": "Steady saves strength sessions you tick off in the app as workouts."
         }
       ],
       "react-native-health-connect",
-      [
-        "react-native-ble-plx",
-        {
-          "isBackgroundEnabled": true,
-          "modes": [
-            "central"
-          ],
-          "neverForLocation": true,
-          "bluetoothAlwaysPermission": "Steady connects to your Bluetooth heart-rate strap to show live heart rate during runs."
-        }
-      ],
-      "expo-live-activity",
       "expo-secure-store",
       "expo-web-browser",
       "expo-background-task"

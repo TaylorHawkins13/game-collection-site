@@ -1,7 +1,7 @@
 /** Plan & settings: adjust the plan, pause for life, reminders, run options, health, data. */
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Platform, Switch, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Switch, View } from 'react-native';
 import { CustomWeekEditor } from './CustomWeekEditor';
 import { DatePicker, startOptions } from './DatePicker';
 import { PbEditor } from './PbEditor';
@@ -33,7 +33,9 @@ import { health } from '../services/health';
 import { connectStrava, disconnectStrava, importFromStrava, stravaConfigured } from '../services/strava';
 import { requestNotificationPermission, scheduleReminders } from '../services/notifications';
 import { refreshRecovery } from '../services/sync';
-import { useRunStore } from '../state/runStore';
+import { deleteAllStreams } from '../services/streamStore';
+import { importRuns, reanalyseAll } from '../services/autoImport';
+import { hrSettings } from '../domain/analysis';
 import { today as getToday, useStore } from '../state/store';
 import { space, useColors } from '../theme';
 
@@ -97,7 +99,8 @@ export function PlanView({ header }: { header: ReactNode }) {
         s.setHealthConnected(true);
       }
       const runs = from === 'health' ? await health.importRuns(since) : await importFromStrava(since);
-      setImportMsg(useStore.getState().importHistory(runs).text);
+      // Summaries for everything; detailed analysis for the newest now, the rest a few at a time on later syncs.
+      setImportMsg((await importRuns(runs)).text);
     } catch (e) {
       setImportMsg((e as Error).message);
     } finally {
@@ -105,6 +108,13 @@ export function PlanView({ header }: { header: ReactNode }) {
     }
   };
   const fitnessPaces = currentPaces(app);
+  const autoHr = hrSettings({ ...app, profile: { ...p, hrMax: undefined, hrRest: undefined } }, today);
+  const reanalyseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const updateHr = (patch: Partial<Profile>) => {
+    s.updateProfile(patch);
+    if (reanalyseTimer.current) clearTimeout(reanalyseTimer.current);
+    reanalyseTimer.current = setTimeout(reanalyseAll, 800);
+  };
 
   const update = (patch: Partial<Profile>) => {
     s.updateProfile(patch);
@@ -245,7 +255,7 @@ export function PlanView({ header }: { header: ReactNode }) {
               ))}
             </>
           ) : (
-            <Small>Add a PB below, or do a few easy runs with GPS and Steady will estimate it for you.</Small>
+            <Small>Add a PB below, or sync a few runs and Steady will estimate it for you.</Small>
           )}
         </Card>
       ) : null}
@@ -389,29 +399,20 @@ export function PlanView({ header }: { header: ReactNode }) {
             <Chip label="miles" selected={p.units === 'mi'} onPress={() => update({ units: 'mi' })} />
           </Row>
         </Row>
-        <Toggle label="Voice cues" help="Interval prompts and occasional form reminders." value={p.audioCues} onChange={(v) => update({ audioCues: v })} />
-        <Toggle label="Announce splits" value={p.splitAnnouncements} onChange={(v) => update({ splitAnnouncements: v })} />
-        <Toggle label="Hide route start & end" help="Trims ~200 m from each end on maps and in health exports." value={p.hideRouteEnds} onChange={(v) => update({ hideRouteEnds: v })} />
+        <Toggle label="Hide route start & end" help="Trims ~200 m from each end on maps and anything you share." value={p.hideRouteEnds} onChange={(v) => update({ hideRouteEnds: v })} />
       </Card>
 
-      <SectionTitle>Connections</SectionTitle>
+      <SectionTitle>Sources</SectionTitle>
       <Card style={{ gap: space.md }}>
+        <Small>Record runs in whatever you like — Garmin, Apple Watch, Coros, Strava, Nike Run Club… Steady syncs them from your health app or Strava, ticks off your plan, awards XP and analyses them.</Small>
+        <Divider />
         <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
           <View style={{ flex: 1 }}>
-            <H3>Heart-rate strap</H3>
-            <Small>{p.hrDevice ? `${p.hrDevice.name} — connects when you start a run` : 'Live heart rate from any Bluetooth chest strap.'}</Small>
+            <H3>Import a file</H3>
+            <Small>GPX or TCX from any app or watch (e.g. Garmin Connect → Export).</Small>
           </View>
-          <Button kind="ghost" title={p.hrDevice ? 'Manage' : 'Pair'} onPress={() => router.push('/devices')} />
+          <Button kind="ghost" title="Import" onPress={() => router.push('/sync')} />
         </Row>
-        <Divider />
-        <Toggle
-          label="Live stats on lock screen"
-          help={Platform.OS === 'ios' ? 'Time, distance, pace and your interval countdown on the lock screen and Dynamic Island.' : 'A silent notification with live time, distance and pace.'}
-          value={p.liveStats !== false}
-          onChange={(v) => update({ liveStats: v })}
-        />
-        <Divider />
-        <Small>Runs and strength sessions from a Garmin, Apple Watch or other app (via your health app or Strava) count automatically, with XP, just like ones recorded here.</Small>
         <Divider />
         <View style={{ gap: space.sm }}>
           <H3>Strava</H3>
@@ -420,7 +421,7 @@ export function PlanView({ header }: { header: ReactNode }) {
           ) : p.strava ? (
             <>
               <Small>Connected as {p.strava.athlete}.</Small>
-              <Toggle label="Upload runs automatically" help="Each finished run goes to Strava (route ends trimmed if you’ve chosen that)." value={p.strava.autoUpload} onChange={(v) => update({ strava: { ...p.strava!, autoUpload: v } })} />
+              <Small>New runs are pulled in with their full detail (pace, heart rate, elevation, map) for analysis.</Small>
               <Button kind="ghost" title="Disconnect Strava" onPress={() => void disconnectStrava().then(() => update({ strava: undefined }))} />
             </>
           ) : (
@@ -429,7 +430,7 @@ export function PlanView({ header }: { header: ReactNode }) {
               title="Connect Strava"
               onPress={() =>
                 void connectStrava()
-                  .then((athlete) => update({ strava: { athlete, autoUpload: true } }))
+                  .then((athlete) => update({ strava: { athlete } }))
                   .catch((e: Error) => setImportMsg(e.message))
               }
             />
@@ -439,7 +440,7 @@ export function PlanView({ header }: { header: ReactNode }) {
         <View style={{ gap: space.sm }}>
           <H3>Import past runs</H3>
           <Small>
-            Pull in the last 6 months so your fitness estimate starts from real history. Imported runs show in Activity but never earn XP or count toward your plan.
+            Pull in the last 6 months so your trends, best efforts and fitness start from real history. Runs from before your plan started don’t earn XP.
             {(app.importedRuns ?? []).length ? ` ${(app.importedRuns ?? []).length} imported so far.` : ''}
           </Small>
           <Row>
@@ -460,12 +461,45 @@ export function PlanView({ header }: { header: ReactNode }) {
         </View>
       </Card>
 
+      <SectionTitle>Heart rate</SectionTitle>
+      <Card style={{ gap: space.md }}>
+        <Small>Zones, training load and drift are worked out from your max and resting heart rate. Steady estimates them from your runs, or set your own (e.g. from a lab or field test).</Small>
+        {p.hrMax ? (
+          <>
+            <Stepper label="Max HR" value={p.hrMax} min={140} max={225} onChange={(v) => updateHr({ hrMax: v })} />
+            <Button kind="ghost" title="Estimate from my runs instead" onPress={() => updateHr({ hrMax: undefined })} />
+          </>
+        ) : (
+          <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+            <View style={{ flex: 1 }}>
+              <H3>Max HR · {autoHr ? `${autoHr.max} (estimated)` : 'not known yet'}</H3>
+              <Small>Highest seen in your last 6 months of runs.</Small>
+            </View>
+            <Button kind="ghost" title="Set" onPress={() => updateHr({ hrMax: autoHr?.max ?? 190 })} />
+          </Row>
+        )}
+        {p.hrRest ? (
+          <>
+            <Stepper label="Resting HR" value={p.hrRest} min={30} max={100} onChange={(v) => updateHr({ hrRest: v })} />
+            <Button kind="ghost" title="Use my health app’s resting HR" onPress={() => updateHr({ hrRest: undefined })} />
+          </>
+        ) : (
+          <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+            <View style={{ flex: 1 }}>
+              <H3>Resting HR · {app.health.recovery?.restingHr ?? 60}</H3>
+              <Small>{app.health.recovery?.restingHr ? 'From your health app.' : 'A typical default until your health app provides one.'}</Small>
+            </View>
+            <Button kind="ghost" title="Set" onPress={() => updateHr({ hrRest: app.health.recovery?.restingHr ?? 60 })} />
+          </Row>
+        )}
+      </Card>
+
       <SectionTitle>Health</SectionTitle>
       <Card>
         {health.name ? (
           <>
             <H3>{health.name}</H3>
-            <Small>{app.health.connected ? 'Connected. Workouts are saved automatically; sleep and resting HR inform plan notes.' : 'Not connected.'}</Small>
+            <Small>{app.health.connected ? 'Connected. Runs from your watch sync from here; sleep and resting HR inform plan notes.' : 'Not connected.'}</Small>
             {app.health.connected ? (
               <Button kind="ghost" title="Disconnect in Steady" onPress={() => s.setHealthConnected(false)} />
             ) : (
@@ -502,8 +536,8 @@ export function PlanView({ header }: { header: ReactNode }) {
                 text: 'Reset',
                 style: 'destructive',
                 onPress: () => {
-                  useRunStore.getState().clear();
                   s.resetAll();
+                  deleteAllStreams();
                   router.replace('/onboarding');
                 },
               },

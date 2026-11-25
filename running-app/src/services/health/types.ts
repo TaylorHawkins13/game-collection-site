@@ -1,3 +1,4 @@
+import type { Stream } from '../../domain/streams';
 import type { Activity, DateKey, ImportedRun, RecoverySnapshot } from '../../domain/types';
 
 export interface HealthService {
@@ -6,19 +7,14 @@ export interface HealthService {
   isAvailable(): Promise<boolean>;
   connect(): Promise<boolean>;
   readRecovery(today: DateKey): Promise<RecoverySnapshot | null>;
-  heartRateDuring(startMs: number, endMs: number): Promise<{ avg: number; max: number } | null>;
+  /** Save a strength session ticked off in Steady (runs come *from* the health app, so they're never written back). */
   writeWorkout(activity: Activity): Promise<boolean>;
-  /** Most recent heart-rate sample since `sinceMs` (e.g. from a watch recording alongside). */
-  latestHeartRate(sinceMs: number): Promise<number | null>;
-  /** Running workouts since `sinceMs`, for importing history. */
+  /** Running and strength workouts since `sinceMs`. */
   importRuns(sinceMs: number): Promise<ImportedRun[]>;
+  /** Full time series for one imported run: route (if shared) and heart rate. */
+  runStream(run: ImportedRun): Promise<Stream | null>;
 }
 
-export function summarizeHr(values: number[]): { avg: number; max: number } | null {
-  const v = values.filter((x) => x > 30 && x < 240);
-  if (!v.length) return null;
-  return { avg: Math.round(v.reduce((a, b) => a + b, 0) / v.length), max: Math.round(Math.max(...v)) };
-}
 
 /** Last night's window: 6pm yesterday → noon today (local). */
 export function sleepWindow(today: DateKey): { start: Date; end: Date } {

@@ -12,11 +12,10 @@ import { badgeById } from '../../domain/badges';
 import { challengeById } from '../../domain/challenges';
 import { divisionLabel, divisionProgress, rankOf } from '../../domain/ranks';
 import { pbText } from '../../domain/fitness';
+import { SOURCE_LABEL } from '../../domain/analysis';
 import type { EngineEvent, Feel, RaceDistance, Soreness } from '../../domain/types';
 import { XP } from '../../domain/xp';
 import { health } from '../../services/health';
-import { stravaConfigured } from '../../services/strava';
-import { syncActivityToStrava } from '../../services/sync';
 import { useStore } from '../../state/store';
 import { RANK_COLORS, space, useColors } from '../../theme';
 
@@ -119,7 +118,6 @@ export default function Summary() {
   const [soreness, setSoreness] = useState<Soreness>(a?.soreness ?? 'none');
   const [note, setNote] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(!!a?.feel);
-  const [stravaState, setStravaState] = useState<'idle' | 'uploading' | 'failed'>('idle');
 
   if (!a || !app.profile) {
     return (
@@ -146,7 +144,7 @@ export default function Summary() {
       <View style={{ alignItems: 'center', gap: space.sm, paddingTop: space.lg }}>
         <Small style={{ fontWeight: '700', color: c.primary }}>SESSION COMPLETE</Small>
         <H1>{a.completion < 0.9 && a.plannedSessionId ? 'Every bit counts' : 'You showed up'}</H1>
-        {a.importedFrom ? <Small>Recorded on your watch · counted from {a.importedFrom === 'strava' ? 'Strava' : a.importedFrom === 'apple_health' ? 'Apple Health' : 'Health Connect'}</Small> : null}
+        {a.importedFrom ? <Small>Synced from {SOURCE_LABEL[a.importedFrom] ?? a.importedFrom}</Small> : null}
         <Body muted center>
           {a.title}
         </Body>
@@ -209,27 +207,10 @@ export default function Summary() {
         {a.kind === 'run' && !a.treadmill ? <RouteMap route={a.route} hideEnds={app.profile.hideRouteEnds} /> : null}
         <RepsTable a={a} units={app.profile.units} target={a.plannedSessionId ? findSession(app, a.plannedSessionId)?.session.targetPaceSecPerKm : undefined} />
         <SplitsTable a={a} units={app.profile.units} />
-        <Small>
-          {a.importedFrom
-            ? 'Already in your health app.'
-            : app.health.connected
-            ? a.healthSynced
-              ? `Saved to ${health.name} ✓`
-              : `Saving to ${health.name}…`
-            : 'Connect a health app in Profile → Plan & settings to save workouts automatically.'}
-        </Small>
+        {a.kind === 'run' ? <Button kind="ghost" title="Full analysis ›" onPress={() => router.push(`/history/${a.id}`)} /> : null}
+        {a.kind === 'strength' && !a.importedFrom && app.health.connected ? <Small>{a.healthSynced ? `Saved to ${health.name} ✓` : `Saving to ${health.name}…`}</Small> : null}
       </Card>
 
-      {app.profile.strava && stravaConfigured() && !a.importedFrom ? (
-        <Card>
-          <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-            <Small muted={false}>{a.stravaId ? 'On Strava ✓' : stravaState === 'failed' ? 'Strava upload didn’t go through.' : app.profile.strava.autoUpload ? 'Uploading to Strava…' : 'Not on Strava yet.'}</Small>
-            {!a.stravaId && (stravaState === 'failed' || !app.profile.strava.autoUpload) ? (
-              <Button kind="ghost" title="Upload" onPress={() => { setStravaState('uploading'); void syncActivityToStrava(a.id, true).then((r) => setStravaState(r === 'uploaded' ? 'idle' : 'failed')); }} />
-            ) : null}
-          </Row>
-        </Card>
-      ) : null}
       <Button kind="secondary" title="Share with friends" onPress={() => router.push(`/share/${a.id}`)} />
       <Button big title="Done" onPress={() => router.replace('/')} />
     </Screen>

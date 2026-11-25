@@ -7,7 +7,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { toDateKey } from '../domain/dates';
 import * as E from '../domain/engine';
-import type { AppState, DateKey, EngineEvent, Feel, ImportedRun, Pause, Profile, Race, RaceDistance, RecoverySnapshot, Soreness } from '../domain/types';
+import type { AppState, DateKey, EngineEvent, Feel, ImportedRun, Pause, Profile, Race, RaceDistance, RecoverySnapshot, RoutePoint, Soreness } from '../domain/types';
+import type { RunAnalysis, Stream } from '../domain/streams';
+import { loadStream } from '../services/streamStore';
 
 export const today = (): DateKey => toDateKey(new Date());
 
@@ -35,7 +37,8 @@ interface Store {
   setRecovery: (r: RecoverySnapshot) => void;
   markHealthSynced: (activityId: string) => void;
   patchActivity: (activityId: string, patch: { avgHr?: number; maxHr?: number; hrSource?: 'strap' | 'health'; stravaId?: string }) => void;
-  importHistory: (runs: ImportedRun[]) => { added: number; text: string };
+  importHistory: (runs: ImportedRun[], streams?: Record<string, Stream>) => { added: number; text: string };
+  attachAnalysis: (importedRunId: string, analysis: RunAnalysis | null, streamId?: string, route?: RoutePoint[]) => void;
   countImportedRun: (importedRunId: string, sessionId: string | null) => void;
   dismissMatch: (importedRunId: string) => void;
   dismissNotice: (id: string) => void;
@@ -96,16 +99,18 @@ export const useStore = create<Store>()(
         set((s) => ({ app: { ...s.app, activities: s.app.activities.map((a) => (a.id === id ? { ...a, ...patch } : a)) } })),
       dismissNotice: (id) => set({ app: E.dismissNotice(get().app, id) }),
       countImportedRun: (id, sessionId) => {
-        const r = E.countImportedRun(get().app, id, sessionId, today());
+        const run = (get().app.importedRuns ?? []).find((x) => x.id === id);
+        const r = E.countImportedRun(get().app, id, sessionId, today(), loadStream(run?.streamId) ?? undefined);
         set((st) => ({ app: r.state, sessionEvents: r.activityId ? { ...st.sessionEvents, [r.activityId]: r.events } : st.sessionEvents }));
       },
       dismissMatch: (id) => set({ app: E.dismissMatch(get().app, id) }),
-      importHistory: (runs) => {
-        const r = E.importHistory(get().app, runs, today());
+      importHistory: (runs, streams = {}) => {
+        const r = E.importHistory(get().app, runs, today(), streams);
         set({ app: r.state });
         const ev = r.events.find((e) => e.type === 'history_imported');
         return { added: r.added, text: ev && ev.type === 'history_imported' ? ev.text : '' };
       },
+      attachAnalysis: (id, analysis, streamId, route) => set({ app: E.attachAnalysis(get().app, id, analysis, streamId, route) }),
       savePersonalBest: (pb) => set({ app: E.savePersonalBest(get().app, pb, today()).state }),
       saveRace: (race) => set({ app: E.saveRace(get().app, race, today()) }),
       setPlanStart: (date) => set({ app: E.setPlanStart(get().app, date, today()) }),

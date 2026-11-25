@@ -1,6 +1,6 @@
 /**
  * Onboarding (< 3 minutes, no account wall): welcome → starting point →
- * (frequency) → goal → health (skippable) → anything to know → first week → Home.
+ * (frequency) → goal → sources: where you record (skippable) → anything to know → first week → Home.
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -101,12 +101,12 @@ export default function Onboarding() {
         <View style={{ gap: space.lg, paddingTop: space.xxl * 2 }}>
           <H1>Run steady.</H1>
           <Body muted>
-            A calm, flexible plan that rewards showing up. Every run earns XP, and hitting what your plan asked for earns the most. Missed a day? No drama — your plan simply adapts.
+            Keep recording runs with your watch or favourite app. Steady syncs them, analyses your training and keeps you consistent with a plan that adapts.
           </Body>
           <Card>
-            <Body>• Easy first week, built for you in under 3 minutes</Body>
+            <Body>• Training load, fitness, pace and heart-rate trends from every run</Body>
+            <Body>• A calm plan that reacts to what you actually ran</Body>
             <Body>• Climb seasonal ranks by being consistent</Body>
-            <Body>• Built-in protection against doing too much too soon</Body>
           </Card>
           {footer("Let's start", next)}
           <Small style={{ textAlign: 'center' }}>No account needed. Your data stays on your phone.</Small>
@@ -191,12 +191,15 @@ export default function Onboarding() {
 
       {step === 'health' && (
         <View style={{ gap: space.md }}>
-          <H1>Connect {health.name ?? 'your health app'}?</H1>
+          <H1>Where do you record your runs?</H1>
           <Body muted>
-            Optional. With it, Steady can show heart rate after runs, save your workouts automatically, and use sleep and resting heart rate to suggest easier days when you need them.
+            Steady doesn’t record runs itself — keep using your watch or app. Apple Watch, Garmin, Coros, Polar, Nike Run Club and most others write to {health.name ?? 'your health app'}, so that’s the easiest way in.
           </Body>
           <Card>
-            <Small>We read: heart rate, resting heart rate, sleep. We write: your completed workouts. Nothing leaves your phone.</Small>
+            <Small>
+              We read: running workouts with their route and heart rate, resting heart rate and sleep. We write only strength sessions you tick off here. Nothing leaves your phone.
+            </Small>
+            <Small>Use Strava, or have GPX / TCX files? You can add those from the Sync button any time.</Small>
           </Card>
           {healthDone === false ? (
             <Small style={{ color: c.danger }}>
@@ -204,7 +207,7 @@ export default function Onboarding() {
             </Small>
           ) : null}
           {health.name
-            ? footer(healthBusy ? 'Connecting…' : `Connect ${health.name}`, connectHealth, healthBusy, { title: 'Not now', onPress: next })
+            ? footer(healthBusy ? 'Connecting…' : `Connect ${health.name}`, connectHealth, healthBusy, { title: 'I’ll add a source later', onPress: next })
             : footer('Continue', next)}
         </View>
       )}
