@@ -3447,6 +3447,18 @@ button.badge.tag:hover {
   border-radius: 8px;
   flex: none;
   background: var(--bg-alt);
+  /* Wrapper div around a next/image `fill` cover, not the img itself.
+     Without this, the absolutely-positioned fill image skips straight past
+     this div and .home-banner-track (neither positioned) to attach to
+     .home-banner itself — which is intentionally `position: relative` and
+     100vw wide for its own full-bleed trick. That stretches a single cover
+     to the full width of the screen instead of this item's own 110px slot
+     (the "giant cover art at the top of the home page" bug reported Dec
+     2026 — this scrolling banner is the very first thing on the page,
+     which is why it was so visible). Same fix as .leaderboard-thumb /
+     .collectible-cover / .home-wall-cover / .home-rating-cover. */
+  position: relative;
+  overflow: hidden;
 }
 .home-banner-cover.placeholder {
   display: none;
@@ -3514,6 +3526,14 @@ button.badge.tag:hover {
   background: var(--bg-alt);
   display: block;
   border: 1px solid var(--border);
+  /* Wrapper div around a next/image `fill` cover (see LeaderboardThumb.jsx's
+     CoverThumb), not the img itself — without a positioned, clipped
+     ancestor, the fill image has nothing to size against and can render
+     at a huge, uncropped natural size instead of this card's small
+     thumbnail (the "giant cover art" bug reported Dec 2026). Same fix as
+     .leaderboard-thumb/.collectible-cover. */
+  position: relative;
+  overflow: hidden;
 }
 .home-wall-cover.placeholder {
   display: flex;
@@ -3561,6 +3581,10 @@ button.badge.tag:hover {
   background: var(--bg-alt);
   flex: none;
   border: 1px solid var(--border);
+  /* Wrapper div around a next/image `fill` cover, not the img itself — see
+     .home-wall-cover above for why this matters. */
+  position: relative;
+  overflow: hidden;
 }
 .home-rating-cover.placeholder {
   display: flex;
