@@ -89,7 +89,7 @@ create table if not exists games (
   -- here, so a fresh install of this file alone would have silently
   -- rejected 'lego' as an item_type. Caught and fixed here alongside
   -- adding 'manga' (manga-migration.sql) in the same pass.
-  item_type text not null default 'game' check (item_type in ('game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga')),
+  item_type text not null default 'game' check (item_type in ('game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga', 'board_game')),
   title text not null,
   platforms text[] not null default '{}',
   genre text default '',
@@ -146,6 +146,11 @@ create table if not exists games (
   card_set text default '',
   card_number text default '',
   player_name text default '',
+  -- board-game-specific (see board-game-migration.sql) -- free text, not
+  -- an integer: a real box usually says "3-4 players" or "60-90 min", a
+  -- range rather than a single number.
+  player_count text not null default '',
+  play_time text not null default '',
   -- game-specific: PAL / NTSC-U / NTSC-J / etc
   region text default '',
   -- game-specific: loose / cib / box
@@ -1648,10 +1653,11 @@ alter policy "Games readable if profile is public or owner"
 -- list in code whenever enabled_item_types is null/empty, so a brand-new
 -- type showing up here doesn't silently narrow anyone's existing
 -- selection) — but it had still drifted from the CHECK constraint above:
--- 'lego' was missing here too. Fixed alongside adding 'manga'.
+-- 'lego' was missing here too. Fixed alongside adding 'manga', then again
+-- alongside adding 'board_game' (Dec 2026).
 alter table public.profiles
   add column if not exists enabled_item_types text[] not null default array[
-    'game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga'
+    'game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga', 'board_game'
   ]::text[],
   add column if not exists types_onboarded_at timestamptz;
 

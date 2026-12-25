@@ -16,6 +16,7 @@ const TYPE_LABELS = {
   funko_pop: 'Funko Pop',
   lego: 'LEGO Set',
   manga: 'Manga',
+  board_game: 'Board Game',
 };
 
 // Lighter-weight than GameCard — a recommendation isn't one of your own

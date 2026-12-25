@@ -53,6 +53,7 @@ export function getStatRows(game, currency) {
   const isFunko = game.item_type === 'funko_pop';
   const isLego = game.item_type === 'lego';
   const isManga = game.item_type === 'manga';
+  const isBoardGame = game.item_type === 'board_game';
   const isMediaLike = isBook || isDvd || isVhs || isCd;
   const rating = Number(game.rating) || 0;
 
@@ -113,6 +114,13 @@ export function getStatRows(game, currency) {
     statRows.push({ label: 'Volume #', value: game.card_number || '—' });
     statRows.push({ label: 'Author', value: game.writer || '—' });
     if (game.publisher) statRows.push({ label: 'Publisher', value: game.publisher });
+    if (game.condition) statRows.push({ label: 'Condition', value: game.condition });
+  } else if (isBoardGame) {
+    statRows.push({ label: 'Designer', value: game.writer || '—' });
+    statRows.push({ label: 'Publisher', value: game.publisher || '—' });
+    if (game.player_count) statRows.push({ label: 'Players', value: game.player_count });
+    if (game.play_time) statRows.push({ label: 'Play time', value: game.play_time });
+    if (game.edition) statRows.push({ label: 'Edition', value: game.edition });
     if (game.condition) statRows.push({ label: 'Condition', value: game.condition });
   } else {
     statRows.push({

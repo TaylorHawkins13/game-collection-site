@@ -40,6 +40,7 @@ const ITEM_TYPE_OPTIONS = [
   { value: 'funko_pop', label: 'Funko Pop' },
   { value: 'lego', label: 'LEGO Set' },
   { value: 'manga', label: 'Manga' },
+  { value: 'board_game', label: 'Board Game' },
 ];
 export const KNOWN_ITEM_TYPES = ITEM_TYPE_OPTIONS.map((t) => t.value);
 // Exported so components/QuickAddTextModal.jsx can default its prefill's
@@ -99,6 +100,8 @@ const EMPTY = {
   card_set: '',
   card_number: '',
   player_name: '',
+  player_count: '',
+  play_time: '',
   region: '',
   copy_type: '',
   completeness: '',
@@ -201,6 +204,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
         card_set: source.card_set || '',
         card_number: source.card_number || '',
         player_name: source.player_name || '',
+        player_count: source.player_count || '',
+        play_time: source.play_time || '',
         region: source.region || '',
         copy_type: source.copy_type || '',
         completeness: source.completeness || '',
@@ -467,6 +472,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
   const isFunko = form.item_type === 'funko_pop';
   const isLego = form.item_type === 'lego';
   const isManga = form.item_type === 'manga';
+  const isBoardGame = form.item_type === 'board_game';
   const isMediaLike = isBook || isDvd || isVhs || isCd;
   // DVD and VHS are the same "movie" data underneath — same search
   // source, same field labels — just a different physical format.
@@ -508,6 +514,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     ? 'e.g. Technic, Speed Champions, Creator Expert, Icons'
     : isManga
     ? 'e.g. Shonen, Seinen, Josei'
+    : isBoardGame
+    ? 'e.g. Strategy, Party, Co-op'
     : 'e.g. RPG';
 
   // The 2nd jump-nav pill's label and the heading above the type-specific
@@ -538,6 +546,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     ? 'LEGO details'
     : isManga
     ? 'Manga details'
+    : isBoardGame
+    ? 'Board game details'
     : 'Details';
 
   const mediaCreatorLabel = isMovie ? 'Director' : isCd ? 'Artist' : 'Author';
@@ -1175,7 +1185,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
               type="text"
               value={form.title}
               onChange={(e) => set('title', e.target.value)}
-              placeholder={isComic ? 'e.g. Amazing Spider-Man' : isGame ? 'e.g. Chrono Trigger' : isManga ? 'e.g. One Piece' : 'Title'}
+              placeholder={isComic ? 'e.g. Amazing Spider-Man' : isGame ? 'e.g. Chrono Trigger' : isManga ? 'e.g. One Piece' : isBoardGame ? 'e.g. Catan' : 'Title'}
               style={{ flex: 1 }}
             />
             {isGame && (
@@ -1665,6 +1675,43 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
                 <label htmlFor="gm-publisher-manga">Publisher</label>
                 <input id="gm-publisher-manga" type="text" value={form.publisher} onChange={(e) => set('publisher', e.target.value)} placeholder="e.g. Viz Media, Kodansha, Yen Press" list="dl-publisher" />
               </div>
+            </div>
+          </>
+        )}
+
+        {isBoardGame && (
+          <>
+            {/* No title-search auto-fill for this type yet (Dec 2026) —
+                BoardGameGeek, the one real free collector database for
+                board games, now requires registering an application and
+                waiting on BGG's own approval before any request can even
+                be authorized (see ROADMAP.md item 22) — genuinely blocked
+                on that, not on build time, same shape as the Funko Pop
+                item above. Every field here is plain manual entry until
+                that's in place. */}
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="gm-writer-boardgame">Designer</label>
+                <input id="gm-writer-boardgame" type="text" value={form.writer} onChange={(e) => set('writer', e.target.value)} placeholder="e.g. Klaus Teuber" list="dl-writer" />
+              </div>
+              <div className="field">
+                <label htmlFor="gm-publisher-boardgame">Publisher</label>
+                <input id="gm-publisher-boardgame" type="text" value={form.publisher} onChange={(e) => set('publisher', e.target.value)} placeholder="e.g. Catan Studio, Hasbro, Days of Wonder" list="dl-publisher" />
+              </div>
+            </div>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="gm-player-count-boardgame">Players</label>
+                <input id="gm-player-count-boardgame" type="text" value={form.player_count} onChange={(e) => set('player_count', e.target.value)} placeholder="e.g. 3-4" />
+              </div>
+              <div className="field">
+                <label htmlFor="gm-play-time-boardgame">Play time</label>
+                <input id="gm-play-time-boardgame" type="text" value={form.play_time} onChange={(e) => set('play_time', e.target.value)} placeholder="e.g. 60-90 min" />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="gm-edition-boardgame">Edition</label>
+              <input id="gm-edition-boardgame" type="text" value={form.edition} onChange={(e) => set('edition', e.target.value)} placeholder="e.g. 5th Edition, Kickstarter Exclusive" list="dl-edition" />
             </div>
           </>
         )}
