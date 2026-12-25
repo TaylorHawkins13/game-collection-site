@@ -1,4 +1,4 @@
-import { Gamepad2, BookOpen, Layers, DiscAlbum, Book, Clapperboard, CassetteTape, Disc2, Joystick, PersonStanding, Blocks, BookOpenText, Dices } from 'lucide-react';
+import { Gamepad2, BookOpen, Layers, DiscAlbum, Book, Clapperboard, CassetteTape, Disc2, Joystick, PersonStanding, Blocks, BookOpenText, Dices, Bot } from 'lucide-react';
 
 // One glyph per collectible type — used on cover placeholders
 // (GameCard/ItemDetailModal/WishlistItemRow) so a missing cover reads as
@@ -32,6 +32,11 @@ const ICONS = {
   // Verified this exists in the installed lucide-react version (^1.47.0)
   // before using it, same discipline as manga's BookOpenText above.
   board_game: Dices,
+  // No literal "action figure" glyph exists in lucide-react — Bot reads
+  // as a generic toy/collectible-figure silhouette, distinct from Funko's
+  // PersonStanding. Verified this exists in the installed version first,
+  // same discipline as every icon above.
+  action_figure: Bot,
 };
 
 export default function CategoryIcon({ type, size = 22, className }) {

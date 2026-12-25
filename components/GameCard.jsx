@@ -54,6 +54,7 @@ export function getStatRows(game, currency) {
   const isLego = game.item_type === 'lego';
   const isManga = game.item_type === 'manga';
   const isBoardGame = game.item_type === 'board_game';
+  const isActionFigure = game.item_type === 'action_figure';
   const isMediaLike = isBook || isDvd || isVhs || isCd;
   const rating = Number(game.rating) || 0;
 
@@ -122,6 +123,14 @@ export function getStatRows(game, currency) {
     if (game.play_time) statRows.push({ label: 'Play time', value: game.play_time });
     if (game.edition) statRows.push({ label: 'Edition', value: game.edition });
     if (game.condition) statRows.push({ label: 'Condition', value: game.condition });
+  } else if (isActionFigure) {
+    statRows.push({ label: 'Line', value: game.card_set || '—' });
+    statRows.push({ label: 'Item #', value: game.card_number || '—' });
+    statRows.push({ label: 'Character', value: game.player_name || '—' });
+    if (game.publisher) statRows.push({ label: 'Brand', value: game.publisher });
+    if (game.format) statRows.push({ label: 'Scale', value: game.format });
+    if (game.condition) statRows.push({ label: 'Condition', value: game.condition });
+    statRows.push({ label: 'Grade', value: game.grade || 'Ungraded' });
   } else {
     statRows.push({
       label: 'Platform',
@@ -221,6 +230,7 @@ export default function GameCard({
   const isCard = game.item_type === 'trading_card';
   const isFunko = game.item_type === 'funko_pop';
   const isLego = game.item_type === 'lego';
+  const isActionFigure = game.item_type === 'action_figure';
 
   const statRows = getStatRows(game, currency);
 
@@ -282,10 +292,10 @@ export default function GameCard({
             ))}
           </div>
         </div>
-        {(((isComic || isCard || isFunko || isLego) && game.is_variant) || (isLego && game.built) || game.copy_type || game.fully_completed || game.showcase_order != null || (game.ownership === 'wishlist' && game.wishlist_priority) || (game.ownership === 'owned' && game.for_sale) || (game.tags || []).length > 0) && (
+        {(((isComic || isCard || isFunko || isLego || isActionFigure) && game.is_variant) || (isLego && game.built) || game.copy_type || game.fully_completed || game.showcase_order != null || (game.ownership === 'wishlist' && game.wishlist_priority) || (game.ownership === 'owned' && game.for_sale) || (game.tags || []).length > 0) && (
           <div className="badge-row">
-            {(isComic || isCard || isFunko || isLego) && game.is_variant && (
-              <span className="badge tag">{isFunko ? 'Chase' : isLego ? 'Exclusive' : isCard ? 'Parallel' : 'Variant'}</span>
+            {(isComic || isCard || isFunko || isLego || isActionFigure) && game.is_variant && (
+              <span className="badge tag">{isFunko ? 'Chase' : isLego ? 'Exclusive' : isCard ? 'Parallel' : isActionFigure ? 'Exclusive' : 'Variant'}</span>
             )}
             {isLego && game.built && <span className="badge tag built-badge">Built</span>}
             {game.copy_type && (

@@ -41,6 +41,7 @@ const ITEM_TYPE_OPTIONS = [
   { value: 'lego', label: 'LEGO Set' },
   { value: 'manga', label: 'Manga' },
   { value: 'board_game', label: 'Board Game' },
+  { value: 'action_figure', label: 'Action Figure' },
 ];
 export const KNOWN_ITEM_TYPES = ITEM_TYPE_OPTIONS.map((t) => t.value);
 // Exported so components/QuickAddTextModal.jsx can default its prefill's
@@ -473,6 +474,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
   const isLego = form.item_type === 'lego';
   const isManga = form.item_type === 'manga';
   const isBoardGame = form.item_type === 'board_game';
+  const isActionFigure = form.item_type === 'action_figure';
   const isMediaLike = isBook || isDvd || isVhs || isCd;
   // DVD and VHS are the same "movie" data underneath — same search
   // source, same field labels — just a different physical format.
@@ -516,6 +518,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     ? 'e.g. Shonen, Seinen, Josei'
     : isBoardGame
     ? 'e.g. Strategy, Party, Co-op'
+    : isActionFigure
+    ? 'e.g. Movie/TV, Video Game, Anime, Comic'
     : 'e.g. RPG';
 
   // The 2nd jump-nav pill's label and the heading above the type-specific
@@ -548,6 +552,8 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     ? 'Manga details'
     : isBoardGame
     ? 'Board game details'
+    : isActionFigure
+    ? 'Action figure details'
     : 'Details';
 
   const mediaCreatorLabel = isMovie ? 'Director' : isCd ? 'Artist' : 'Author';
@@ -1185,7 +1191,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
               type="text"
               value={form.title}
               onChange={(e) => set('title', e.target.value)}
-              placeholder={isComic ? 'e.g. Amazing Spider-Man' : isGame ? 'e.g. Chrono Trigger' : isManga ? 'e.g. One Piece' : isBoardGame ? 'e.g. Catan' : 'Title'}
+              placeholder={isComic ? 'e.g. Amazing Spider-Man' : isGame ? 'e.g. Chrono Trigger' : isManga ? 'e.g. One Piece' : isBoardGame ? 'e.g. Catan' : isActionFigure ? 'e.g. Boba Fett' : 'Title'}
               style={{ flex: 1 }}
             />
             {isGame && (
@@ -1716,6 +1722,71 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
           </>
         )}
 
+        {isActionFigure && (
+          <>
+            {/* No free, live action-figure collector database exists today
+                (checked directly — figurerealm.com/thetoydb.com/
+                actionfigure411.com are all browsable checklist sites with
+                no public API, see ROADMAP.md item 22) — same shape as the
+                Funko Pop item above, which this field block is modeled on
+                directly (same reused columns, different labels/
+                placeholders). Every field here is plain manual entry. */}
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="gm-card-set-actionfigure">Line / series</label>
+                <input id="gm-card-set-actionfigure" type="text" value={form.card_set} onChange={(e) => set('card_set', e.target.value)} placeholder="e.g. Marvel Legends, Star Wars: The Black Series" list="dl-card_set" />
+              </div>
+              <div className="field">
+                <label htmlFor="gm-card-number-actionfigure">Item #</label>
+                <input id="gm-card-number-actionfigure" type="text" value={form.card_number} onChange={(e) => set('card_number', e.target.value)} placeholder="e.g. F5476" />
+              </div>
+            </div>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="gm-player-name-actionfigure">Character</label>
+                <input id="gm-player-name-actionfigure" type="text" value={form.player_name} onChange={(e) => set('player_name', e.target.value)} placeholder="e.g. Boba Fett" list="dl-player_name" />
+              </div>
+              <div className="field">
+                <label htmlFor="gm-publisher-actionfigure">Brand / manufacturer</label>
+                <input id="gm-publisher-actionfigure" type="text" value={form.publisher} onChange={(e) => set('publisher', e.target.value)} placeholder="e.g. Hasbro, McFarlane Toys, NECA, Hot Toys" list="dl-publisher" />
+              </div>
+            </div>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="gm-format-actionfigure">Scale</label>
+                <input id="gm-format-actionfigure" type="text" value={form.format} onChange={(e) => set('format', e.target.value)} placeholder="e.g. 6-inch, 1/6 scale, 1/12 scale" />
+              </div>
+              <div className="field">
+                <label htmlFor="gm-grade-actionfigure">Grade</label>
+                <input id="gm-grade-actionfigure" type="text" value={form.grade} onChange={(e) => set('grade', e.target.value)} placeholder="e.g. AFA 85, Raw" />
+              </div>
+            </div>
+            <div className="field">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={form.is_variant}
+                  onChange={(e) => set('is_variant', e.target.checked)}
+                  style={{ width: 'auto', marginRight: 8 }}
+                />
+                This is an exclusive / special variant
+              </label>
+            </div>
+            {form.is_variant && (
+              <div className="field">
+                <label htmlFor="gm-variant-notes-actionfigure">Details</label>
+                <input
+                  id="gm-variant-notes-actionfigure"
+                  type="text"
+                  value={form.variant_notes}
+                  onChange={(e) => set('variant_notes', e.target.value)}
+                  placeholder="e.g. SDCC exclusive, chase variant, glow-in-the-dark"
+                />
+              </div>
+            )}
+          </>
+        )}
+
         <div className="row2">
           <div className="field">
             <label htmlFor="gm-genre">Genre</label>
@@ -1879,7 +1950,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
               </select>
             </div>
           )}
-          {!isConsole && !isFunko && !isVhs && !isLego && (
+          {!isConsole && !isFunko && !isVhs && !isLego && !isBoardGame && !isActionFigure && (
             <div className="field">
               <label htmlFor="gm-copy-type">Copy</label>
               <select id="gm-copy-type" value={form.copy_type} onChange={(e) => set('copy_type', e.target.value)}>
@@ -1992,7 +2063,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
           </div>
         )}
 
-        {form.copy_type === 'digital' && !isConsole && !isFunko && !isVhs && !isLego ? (
+        {form.copy_type === 'digital' && !isConsole && !isFunko && !isVhs && !isLego && !isBoardGame && !isActionFigure ? (
           <div className="field">
             <label>Current market value</label>
             <div className="sub" style={{ margin: 0 }}>

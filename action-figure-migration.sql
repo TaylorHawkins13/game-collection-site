@@ -1,0 +1,37 @@
+-- Adds "Action Figure" as a new trackable item type — ROADMAP.md item 22
+-- (Dec 2026). No new columns needed — reuses the same fields Funko Pops
+-- already use (this field block was modeled directly on that one, same
+-- columns, different labels/placeholders):
+--   card_set    -> Line / series (e.g. Marvel Legends, Star Wars: The
+--     Black Series)
+--   card_number -> Item # (the SKU printed on the box, e.g. F5476)
+--   player_name -> Character (e.g. Boba Fett)
+--   publisher   -> Brand / manufacturer (e.g. Hasbro, McFarlane Toys,
+--     NECA, Hot Toys)
+--   format      -> Scale (e.g. 6-inch, 1/6 scale, 1/12 scale) — reuses
+--     just this one column, not edition too, unlike board games (this
+--     type has no separate "Edition" concept)
+--   grade, is_variant/variant_notes, condition, tags, cover, rating,
+--   ownership, price/market_price, etc. all already work the same as
+--   other types. copy_type is forced to Physical (see
+--   lib/buildGameSavePayload.js) — no digital-action-figure collecting
+--   concept in this app, same reasoning as console/Funko/VHS/LEGO/board
+--   games.
+--
+-- Checked before building this: no free, live, keyless action-figure
+-- collector database/API exists today. figurerealm.com, thetoydb.com
+-- (which explicitly describes itself as "A free database of action
+-- figures" but offers no public API), actionfigure411.com, and a few
+-- others are all browsable checklist/price-guide sites built for human
+-- visitors, not an API — confirmed directly rather than assumed, same
+-- discipline the board-game build's BGG check used. So this type ships
+-- manual-entry only, same shape as Funko Pops — see ROADMAP.md item 22.
+--
+-- Same historical-record purpose as board-game-migration.sql/
+-- manga-migration.sql — run this against production once (via the
+-- Supabase SQL editor, or mcp__Supabase__apply_migration) rather than a
+-- "run this yourself on your own project" instruction like most of the
+-- *-migration.sql files in this repo predate.
+alter table games drop constraint if exists games_item_type_check;
+alter table games add constraint games_item_type_check
+  check (item_type in ('game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga', 'board_game', 'action_figure'));

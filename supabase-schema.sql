@@ -89,7 +89,7 @@ create table if not exists games (
   -- here, so a fresh install of this file alone would have silently
   -- rejected 'lego' as an item_type. Caught and fixed here alongside
   -- adding 'manga' (manga-migration.sql) in the same pass.
-  item_type text not null default 'game' check (item_type in ('game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga', 'board_game')),
+  item_type text not null default 'game' check (item_type in ('game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga', 'board_game', 'action_figure')),
   title text not null,
   platforms text[] not null default '{}',
   genre text default '',
@@ -1654,10 +1654,10 @@ alter policy "Games readable if profile is public or owner"
 -- type showing up here doesn't silently narrow anyone's existing
 -- selection) — but it had still drifted from the CHECK constraint above:
 -- 'lego' was missing here too. Fixed alongside adding 'manga', then again
--- alongside adding 'board_game' (Dec 2026).
+-- alongside adding 'board_game', then 'action_figure' (both Dec 2026).
 alter table public.profiles
   add column if not exists enabled_item_types text[] not null default array[
-    'game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga', 'board_game'
+    'game', 'comic', 'trading_card', 'vinyl', 'book', 'dvd', 'vhs', 'cd', 'console', 'funko_pop', 'lego', 'manga', 'board_game', 'action_figure'
   ]::text[],
   add column if not exists types_onboarded_at timestamptz;
 
