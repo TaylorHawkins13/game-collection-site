@@ -36,6 +36,7 @@ const QuickAddTextModal = dynamic(() => import('@/components/QuickAddTextModal')
 const PasskeyManager = dynamic(() => import('@/components/PasskeyManager'), { ssr: false });
 const CollectingPrompt = dynamic(() => import('@/components/CollectingPrompt'), { ssr: false });
 import { CURRENCIES, formatMoney } from '@/lib/currency';
+import { bulkOwnershipClearFields } from '@/lib/bulkOwnershipClearFields';
 import { CATEGORY_ORDER, TYPE_LABELS, availableTypes } from '@/lib/mosaicData';
 import { NOTIFICATION_TYPES } from '@/lib/notificationTypes';
 import { announceTrophies } from '@/lib/trophyToast';
@@ -1072,21 +1073,15 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     if (selectedIds.size === 0 || bulkBusy) return;
     const ids = [...selectedIds];
     setBulkBusy(true);
-    // Mirrors GameModal.jsx's single-item save handler (see its
-    // price_alert_threshold/wishlist_priority/for_sale/asking_price
-    // comments): those four fields are only meaningful for one specific
-    // ownership value each (wishlist-only, or owned-only) and get cleared
-    // there whenever ownership changes away from that value, so a stale
-    // "High priority" or "For sale · $50" can't linger on a row that's no
-    // longer a wishlist/owned item. Found (Sept 2026) doing this same bulk
-    // action didn't — a bulk Set-ownership to "Sold" left `for_sale`/
-    // `asking_price` untouched on a genuinely for-sale item, same
-    // "built/tested one way, silently missing here" shape as the item-type
-    // audit's other findings this round.
-    const clearFields = {
-      ...(bulkOwnership !== 'wishlist' ? { price_alert_threshold: null, price_alert_threshold_currency: null, wishlist_priority: null } : {}),
-      ...(bulkOwnership !== 'owned' ? { for_sale: false, asking_price: null, asking_price_currency: null } : {}),
-    };
+    // The actual clearing rule now lives in
+    // lib/bulkOwnershipClearFields.js (Dec 2026, ROADMAP.md item 15) — a
+    // pure, unit-tested function extracted from what used to be computed
+    // inline here, covering the exact bug found in this action (Sept
+    // 2026): a bulk Set-ownership to "Sold" used to leave `for_sale`/
+    // `asking_price` untouched on a genuinely for-sale item, since this
+    // rule existed in GameModal.jsx's single-item save handler (see
+    // lib/buildGameSavePayload.js) but not here.
+    const clearFields = bulkOwnershipClearFields(bulkOwnership);
     const { error } = await supabase
       .from('games')
       .update({ ownership: bulkOwnership, ...clearFields })
