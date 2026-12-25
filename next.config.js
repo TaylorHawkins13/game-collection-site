@@ -1,3 +1,5 @@
+const { withSentryConfig } = require('@sentry/nextjs/config');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
@@ -30,4 +32,13 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+// Wraps the config for Sentry's Next.js SDK (instruments the build,
+// uploads source maps when SENTRY_AUTH_TOKEN is set — not set in CI yet,
+// so source map upload is silently skipped for now, errors still report
+// fine with minified stack traces). See instrumentation-client.js and
+// sentry.server.config.js for the actual SDK init.
+module.exports = withSentryConfig(nextConfig, {
+  org: 'shelflife-bw',
+  project: 'shelf-life',
+  silent: true,
+});

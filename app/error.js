@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import * as Sentry from '@sentry/nextjs';
 
 // Next.js App Router's special error-boundary convention — this file
 // catches any render error thrown by a page/segment under app/ (anything
@@ -27,11 +28,11 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 // wrong" message plus a button, instead of nothing at all.
 export default function Error({ error, reset }) {
   useEffect(() => {
-    // No error-tracking service wired up anywhere in this app yet (see
-    // ROADMAP.md) — logging to the console is the only visibility this
-    // gets today. Still useful: it's exactly what Safari's Web Inspector,
-    // paired to the installed app, would need to actually see to diagnose
-    // the real underlying cause here.
+    // Sentry wired up Dec 2026 (see CHANGELOG.md) — reports the real
+    // stack trace, affected browser/device, and how many visitors hit
+    // it, instead of only a console log nobody but a dev-tools-connected
+    // session can ever see.
+    Sentry.captureException(error);
     console.error(error);
   }, [error]);
 

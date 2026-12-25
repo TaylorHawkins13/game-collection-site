@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
+
 // Next.js's separate convention for an error thrown by the ROOT layout.js
 // itself (Navbar/Footer/etc.) — app/error.js just above handles every
 // other page/segment, but can't catch a crash in the layout wrapping it,
@@ -7,11 +10,22 @@
 // document when it fires, so (per Next.js's own requirement for this
 // file) it renders its own <html>/<body> rather than relying on
 // layout.js's — meaning it can't assume Navbar/Footer survived, since
-// this only exists because they may not have. Kept deliberately plain
-// (inline styles, no component imports) for the same reason: whatever
-// broke the root layout could in principle be a shared import this file
-// would otherwise pull in too.
-export default function GlobalError({ reset }) {
+// this only exists because they may not have. Still kept deliberately
+// plain otherwise (inline styles, no app-component imports) for the same
+// reason: whatever broke the root layout could in principle be a shared
+// import this file would otherwise pull in too. Sentry's own SDK is the
+// one deliberate exception, added Dec 2026 — it's already initialized
+// independently in instrumentation-client.js, so importing it here just
+// reports the error, it carries none of the app's own state.
+export default function GlobalError({ error, reset }) {
+  useEffect(() => {
+    // Sentry wired up Dec 2026 (see CHANGELOG.md) — a crash severe
+    // enough to take out the root layout itself is exactly the kind
+    // worth knowing about immediately, not just when a user happens to
+    // describe it.
+    Sentry.captureException(error);
+  }, [error]);
+
   // Hardcoded to the dark theme's own :root token values (app/globals.css)
   // rather than referencing var(--bg) etc. — this document never goes
   // through layout.js, so there's no guarantee globals.css's cascade (or
