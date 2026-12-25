@@ -5531,11 +5531,26 @@ button.badge.tag:hover {
    general "cover art standing on a shelf" visual language, but this sits
    at the top of a page with plenty else below it, so tiles are smaller
    and rows are compact rather than a full poster layout. */
+.shelf-hero-wrap {
+  margin: 0 0 24px;
+}
+.shelf-hero-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.shelf-hero-toggle-label {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--text);
+}
 .shelf-hero {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin: 0 0 24px;
 }
 .shelf-hero-row-header {
   display: flex;

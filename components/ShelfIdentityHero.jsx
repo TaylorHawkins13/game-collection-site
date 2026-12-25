@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import Image from 'next/image';
 import { titleColor, CATEGORY_ORDER, TYPE_LABELS, TYPE_COLORS } from '@/lib/mosaicData';
 import { attachHorizontalWheelScroll } from '@/lib/useHorizontalWheelScroll';
+import CollapseToggle from './CollapseToggle';
 
 const TILES_PER_ROW = 14;
 
@@ -28,7 +29,12 @@ const TILES_PER_ROW = 14;
 // (app/u/[username]/mosaic) is a whole dedicated poster page, this is a
 // compact hero meant to sit at the top of a page that has other things
 // to do below it.
-export default function ShelfIdentityHero({ items, enabledTypes, onSelectType, onSelectItem }) {
+//
+// Collapsible, collapsed by default (see CHANGELOG.md) — Taylor: "the
+// tier list looking bit" at the top of the collection page was too big.
+// State lives in the parent (DashboardClient), same per-device
+// localStorage pattern as every other dashboard panel.
+export default function ShelfIdentityHero({ items, enabledTypes, onSelectType, onSelectItem, collapsed, onToggleCollapse }) {
   const rows = useMemo(() => {
     const owned = (items || []).filter((i) => i.ownership === 'owned');
     const allowedTypes = enabledTypes && enabledTypes.length > 0 ? enabledTypes : CATEGORY_ORDER;
@@ -49,36 +55,51 @@ export default function ShelfIdentityHero({ items, enabledTypes, onSelectType, o
   // rather than showing an empty shelf frame with nothing on it.
   if (rows.length === 0) return null;
 
+  const totalOwned = rows.reduce((sum, row) => sum + row.items.length, 0);
+
   return (
-    <div className="shelf-hero">
-      {rows.map(({ type, items: typeItems }) => {
-        const shown = typeItems.slice(0, TILES_PER_ROW);
-        const overflow = typeItems.length - shown.length;
-        const color = TYPE_COLORS[type];
-        return (
-          <div className="shelf-hero-row" key={type} style={{ '--tile-color': color }}>
-            <button type="button" className="shelf-hero-row-header" onClick={() => onSelectType && onSelectType(type)}>
-              <span className="shelf-hero-label">{TYPE_LABELS[type]}</span>
-              <span className="shelf-hero-count">{typeItems.length}</span>
-            </button>
-            <div className="shelf-hero-items" ref={attachHorizontalWheelScroll}>
-              {shown.map((item) => (
-                <ShelfTile key={item.id} item={item} onClick={() => onSelectItem && onSelectItem(item)} />
-              ))}
-              {overflow > 0 && (
-                <button
-                  type="button"
-                  className="shelf-hero-tile shelf-hero-tile-overflow"
-                  onClick={() => onSelectType && onSelectType(type)}
-                >
-                  +{overflow}
+    <div className="shelf-hero-wrap">
+      <div className="shelf-hero-toggle-row">
+        <span className="shelf-hero-toggle-label">
+          Your shelf
+          <span className="sub" style={{ marginLeft: 6 }}>
+            {rows.length} type{rows.length === 1 ? '' : 's'}, {totalOwned} item{totalOwned === 1 ? '' : 's'}
+          </span>
+        </span>
+        <CollapseToggle collapsed={collapsed} onToggle={onToggleCollapse} />
+      </div>
+      {!collapsed && (
+        <div className="shelf-hero">
+          {rows.map(({ type, items: typeItems }) => {
+            const shown = typeItems.slice(0, TILES_PER_ROW);
+            const overflow = typeItems.length - shown.length;
+            const color = TYPE_COLORS[type];
+            return (
+              <div className="shelf-hero-row" key={type} style={{ '--tile-color': color }}>
+                <button type="button" className="shelf-hero-row-header" onClick={() => onSelectType && onSelectType(type)}>
+                  <span className="shelf-hero-label">{TYPE_LABELS[type]}</span>
+                  <span className="shelf-hero-count">{typeItems.length}</span>
                 </button>
-              )}
-            </div>
-            <div className="shelf-hero-plank" />
-          </div>
-        );
-      })}
+                <div className="shelf-hero-items" ref={attachHorizontalWheelScroll}>
+                  {shown.map((item) => (
+                    <ShelfTile key={item.id} item={item} onClick={() => onSelectItem && onSelectItem(item)} />
+                  ))}
+                  {overflow > 0 && (
+                    <button
+                      type="button"
+                      className="shelf-hero-tile shelf-hero-tile-overflow"
+                      onClick={() => onSelectType && onSelectType(type)}
+                    >
+                      +{overflow}
+                    </button>
+                  )}
+                </div>
+                <div className="shelf-hero-plank" />
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -196,6 +196,9 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     // this way it's a one-line "Hide"/"Show" row like the panels above
     // until someone actually wants to open it.
     challenge: true,
+    // Collapsed by default too — Taylor: "the tier list looking bit" (the
+    // per-type shelf hero) made the top of the collection page too big.
+    shelfhero: true,
   });
   const [hideDigital, setHideDigital] = useState(false);
   // Filters, Select/Views, and the four Insights panels above all live in
@@ -2376,6 +2379,8 @@ export default function DashboardClient({ userId, profile, initialGames }) {
             enabledTypes={enabledItemTypes}
             onSelectType={(type) => setFType(type)}
             onSelectItem={(item) => setDetailGame(item)}
+            collapsed={collapsedPanels.shelfhero}
+            onToggleCollapse={() => togglePanel('shelfhero')}
           />
 
           <div className="stats-bar">
