@@ -13,6 +13,7 @@ import RecommendationCard from '@/components/RecommendationCard';
 import CollectorSuggestionCard from '@/components/CollectorSuggestionCard';
 import WantlistMatchCard from '@/components/WantlistMatchCard';
 import PlayNextWidget from '@/components/PlayNextWidget';
+import MonthlyChallengeWidget from '@/components/MonthlyChallengeWidget';
 import CollapseToggle from '@/components/CollapseToggle';
 import WelcomePanel from '@/components/WelcomePanel';
 import ShelfIdentityHero from '@/components/ShelfIdentityHero';
@@ -189,6 +190,10 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     // it open, and it's exactly the kind of small surprise that's easy to
     // miss if it starts collapsed.
     onthisday: false,
+    // Also expanded by default — it's new this month and the whole point
+    // is a visible prompt, not something buried behind a "Show" click (see
+    // CHANGELOG.md / ROADMAP.md item 17).
+    challenge: false,
   });
   const [hideDigital, setHideDigital] = useState(false);
   // Filters, Select/Views, and the four Insights panels above all live in
@@ -2660,6 +2665,12 @@ export default function DashboardClient({ userId, profile, initialGames }) {
                   )}
                 </div>
               )}
+
+              <MonthlyChallengeWidget
+                games={games}
+                collapsed={collapsedPanels.challenge}
+                onToggleCollapse={() => togglePanel('challenge')}
+              />
 
               <PlayNextWidget
                 games={games}

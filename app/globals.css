@@ -1003,6 +1003,85 @@ button:disabled {
   font-size: var(--fs-2xs);
 }
 
+/* ---------- Monthly challenge ---------- */
+/* Mint accent (not gold) so this doesn't look like a second, identical
+   Play Next card sitting directly above it. */
+.challenge-panel {
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, #7dffb31a, transparent 60%), var(--card);
+  border: 1px solid #7dffb344;
+}
+.challenge-heading {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--accent-2);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.challenge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.challenge-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.challenge-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-alt);
+  color: var(--accent-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.challenge-item.is-done .challenge-check {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  color: var(--bg);
+}
+.challenge-item-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-2);
+}
+.challenge-item.is-done .challenge-item-icon {
+  opacity: 0.5;
+}
+.challenge-item-body {
+  min-width: 0;
+}
+.challenge-item-label {
+  display: block;
+  font-weight: 600;
+  color: var(--text);
+}
+.challenge-item.is-done .challenge-item-label {
+  text-decoration: line-through;
+  color: var(--text-dim);
+}
+a.challenge-item-label:hover {
+  text-decoration: underline;
+}
+.challenge-item.is-done a.challenge-item-label:hover {
+  text-decoration: line-through;
+}
+.challenge-item-detail {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
 /* ---------- Play next ---------- */
 .playnext-panel {
   margin-bottom: 20px;
