@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
 import { ALLOWED_REDIRECT_HOSTS } from '@/lib/externalListings';
 
 // `metadata` can't be exported from a 'use client' file — see
@@ -90,7 +91,7 @@ function GoContent() {
           /go link, say) — falls back to home rather than a no-op back(). */}
       <button
         type="button"
-        className="btn-ghost"
+        className="btn-ghost page-nav-icon-btn"
         onClick={() => {
           if (typeof window !== 'undefined' && window.history.length > 1) {
             router.back();
@@ -99,7 +100,8 @@ function GoContent() {
           }
         }}
       >
-        ← Back to Shelf Life
+        <ArrowLeft aria-hidden="true" />
+        Back to Shelf Life
       </button>
     </main>
   );
