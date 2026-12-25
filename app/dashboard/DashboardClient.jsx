@@ -37,6 +37,15 @@ const PasskeyManager = dynamic(() => import('@/components/PasskeyManager'), { ss
 const CollectingPrompt = dynamic(() => import('@/components/CollectingPrompt'), { ssr: false });
 import { CURRENCIES, formatMoney } from '@/lib/currency';
 import { bulkOwnershipClearFields } from '@/lib/bulkOwnershipClearFields';
+import {
+  bulkPlatformEligibleIds,
+  bulkPriorityTargetIds,
+  parseBulkPriorityValue,
+  nextTagsForItem,
+  bulkAddToListTargetIds,
+  bulkRemoveFromListTargetIds,
+  bulkDeletePhotoUrls,
+} from '@/lib/bulkActionHelpers';
 import { CATEGORY_ORDER, TYPE_LABELS, availableTypes } from '@/lib/mosaicData';
 import { NOTIFICATION_TYPES } from '@/lib/notificationTypes';
 import { announceTrophies } from '@/lib/trophyToast';
@@ -1117,7 +1126,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
   // write, not a theoretical one.
   async function handleBulkPlatform() {
     if (selectedIds.size === 0 || !bulkPlatform || bulkBusy) return;
-    const targetIds = games.filter((g) => selectedIds.has(g.id) && g.item_type === 'game').map((g) => g.id);
+    const targetIds = bulkPlatformEligibleIds(games, selectedIds);
     if (targetIds.length === 0) {
       announceToast('None of the selected items have a platform field.');
       return;
@@ -1146,14 +1155,12 @@ export default function DashboardClient({ userId, profile, initialGames }) {
   // pattern handleBulkPlatform already uses above for platform-less types.
   async function handleBulkPriority() {
     if (selectedIds.size === 0 || bulkBusy) return;
-    const targetIds = games
-      .filter((g) => selectedIds.has(g.id) && g.ownership === 'wishlist')
-      .map((g) => g.id);
+    const targetIds = bulkPriorityTargetIds(games, selectedIds);
     if (targetIds.length === 0) {
       announceToast('None of the selected items are on the wishlist.');
       return;
     }
-    const priorityValue = bulkPriority === '' ? null : parseInt(bulkPriority, 10);
+    const priorityValue = parseBulkPriorityValue(bulkPriority);
     setBulkBusy(true);
     const { error } = await supabase.from('games').update({ wishlist_priority: priorityValue }).in('id', targetIds);
     setBulkBusy(false);
@@ -1182,8 +1189,8 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     const targets = games.filter((g) => selectedIds.has(g.id));
     const results = await Promise.all(
       targets.map((g) => {
-        if ((g.tags || []).includes(tag)) return Promise.resolve({ id: g.id, error: null, tags: g.tags });
-        const nextTags = [...(g.tags || []), tag];
+        const nextTags = nextTagsForItem(g.tags, tag);
+        if (nextTags === null) return Promise.resolve({ id: g.id, error: null, tags: g.tags });
         return supabase
           .from('games')
           .update({ tags: nextTags })
@@ -1215,7 +1222,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
   async function handleBulkAddToList() {
     if (selectedIds.size === 0 || !bulkListId || bulkBusy) return;
     const already = listItemsByList[bulkListId] || new Set();
-    const targets = [...selectedIds].filter((id) => !already.has(id));
+    const targets = bulkAddToListTargetIds(selectedIds, already);
     if (targets.length === 0) {
       announceToast('Every selected item is already on that list.');
       return;
@@ -1250,7 +1257,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
   async function handleBulkRemoveFromList() {
     if (selectedIds.size === 0 || !bulkListId || bulkBusy) return;
     const onList = listItemsByList[bulkListId] || new Set();
-    const targets = [...selectedIds].filter((id) => onList.has(id));
+    const targets = bulkRemoveFromListTargetIds(selectedIds, onList);
     if (targets.length === 0) {
       announceToast('None of the selected items are on that list.');
       return;
@@ -1283,9 +1290,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     // Same Storage cleanup as the single-item delete above, just gathered
     // across every selected item first so it's one batched remove() call
     // instead of one per item.
-    const photoUrls = games
-      .filter((g) => selectedIds.has(g.id))
-      .flatMap((g) => g.condition_photos || []);
+    const photoUrls = bulkDeletePhotoUrls(games, selectedIds);
     await removeItemPhotos(supabase, photoUrls);
     const { error } = await supabase.from('games').delete().in('id', ids);
     setBulkBusy(false);
