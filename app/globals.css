@@ -169,6 +169,25 @@ a {
   top: 8px;
 }
 
+/* Standard "visually hidden but still announced" utility — content a
+   screen reader needs (a table caption, a column header that's obvious
+   from a sighted glance at the cover thumbnail but meaningless without a
+   label) without taking up visible layout space for sighted users. The
+   usual clip-based recipe rather than `display: none`/`visibility:
+   hidden`, both of which remove the element from the accessibility tree
+   entirely instead of just hiding it visually. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Manual text-size control (ROADMAP.md "Rest of the Accessibility
    checklist", components/TextSizeControl.jsx) — `zoom` scales the whole
    rendered box (fonts, spacing, layout) of everything under <html>
@@ -591,7 +610,7 @@ textarea {
   justify-content: space-between;
   margin-bottom: 14px;
 }
-.dash-tools-header h3 {
+.dash-tools-header h2 {
   margin: 0;
   font-size: var(--fs-lg);
 }
@@ -1362,6 +1381,135 @@ button:disabled {
      without truncating. */
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 18px;
+}
+
+/* Grid/List toggle (components/DashboardClient.jsx) — a plain, borderless
+   two-button group rather than a full .btn-ghost pair with gaps between
+   them, so it visually reads as one control with two states instead of
+   two unrelated buttons sitting side by side. */
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.view-toggle .btn-ghost {
+  border: none;
+  border-radius: 0;
+}
+.view-toggle .btn-ghost:not(:last-child) {
+  border-right: 1px solid var(--border);
+}
+
+/* The text-based list view (components/CollectionListView.jsx) — see
+   ROADMAP.md "Screen readers (VoiceOver / TalkBack)". A real <table>,
+   not a div grid dressed up to look like one, so a screen reader's own
+   table navigation (jump by row/column, announce headers) works on it
+   for free. overflow-x handles it not fitting at phone widths rather
+   than trying to force 6 columns into ~340px. */
+.collection-list-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.collection-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-md);
+}
+.collection-list-table th {
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.collection-list-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.collection-list-row:last-child td {
+  border-bottom: none;
+}
+.collection-list-row.clickable {
+  cursor: pointer;
+}
+.collection-list-row.clickable:hover {
+  background: var(--bg);
+}
+.collection-list-row.selected {
+  /* Same outline-only treatment .card.selected already uses for the grid
+     view, rather than guessing at an rgba() tint off --accent — that
+     token's actual value differs between the light/dark themes (see
+     :root's two --accent-gold declarations), so an outline is the one
+     "selected" treatment that's correct in both without needing its own
+     per-theme override. */
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.collection-list-cover-col {
+  width: 44px;
+}
+.collection-list-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+}
+.collection-list-title-cell {
+  font-weight: 600;
+  min-width: 160px;
+}
+.collection-list-title-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+}
+.collection-list-title-btn:hover,
+.collection-list-title-btn:focus-visible {
+  text-decoration-color: currentColor;
+}
+.collection-list-details-cell {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  max-width: 380px;
+}
+.collection-list-select-col {
+  width: 36px;
+}
+.ownership-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #06070f;
+  white-space: nowrap;
+}
+.ownership-badge.owned {
+  background: var(--owned);
+}
+.ownership-badge.wishlist {
+  background: var(--wishlist);
+  color: #fff;
+}
+.ownership-badge.sold {
+  background: var(--sold);
+  color: #fff;
 }
 
 .card {
@@ -2776,6 +2924,12 @@ button.badge.tag:hover {
   margin-bottom: 0;
 }
 .dashboard-sidebar-heading {
+  /* margin: 0 added when this became a real <h3> (DashboardSidebar.jsx —
+     see ROADMAP.md "Screen readers (VoiceOver / TalkBack)") rather than a
+     plain div — without it, the browser's default h3 margin would add
+     unwanted spacing around each section label that was never part of
+     this design. */
+  margin: 0;
   font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -3687,6 +3841,16 @@ button.badge.tag:hover {
   border: 1px solid var(--border);
 }
 .insights-panel h3 {
+  font-size: var(--fs-md);
+  margin: 0 0 12px;
+}
+/* Same .insights-panel wrapper is reused for both the page's top-level
+   panels (By type/Value by type/etc. — now h2, siblings of "Made for
+   what you collect" below them) and that section's own children
+   (Backlog health/Trophy completion/etc. — still h3, correctly nested
+   one level under it). Both need the same visual treatment despite the
+   different real heading level. */
+.insights-panel h2 {
   font-size: var(--fs-md);
   margin: 0 0 12px;
 }

@@ -18,7 +18,8 @@ import WelcomePanel from '@/components/WelcomePanel';
 import ShelfIdentityHero from '@/components/ShelfIdentityHero';
 import CategoryRail from '@/components/CategoryRail';
 import ActionMenu from '@/components/ActionMenu';
-import { Plus, ChevronDown, RefreshCw, Settings, SlidersHorizontal, ListChecks, Check, X, Upload, Download, SearchX } from 'lucide-react';
+import { Plus, ChevronDown, RefreshCw, Settings, SlidersHorizontal, ListChecks, Check, X, Upload, Download, SearchX, LayoutGrid, Rows3 } from 'lucide-react';
+import CollectionListView from '@/components/CollectionListView';
 // Code-split: these are all either heavy (GameModal, the biggest single
 // contributor to the dashboard's JS bundle) or only ever needed after a
 // deliberate click (import/Steam-import/quick-add modals, the passkeys
@@ -118,6 +119,16 @@ export default function DashboardClient({ userId, profile, initialGames }) {
   // session.
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
+  // Text-based list view, as an alternative to the mosaic grid — see
+  // ROADMAP.md "Screen readers (VoiceOver / TalkBack)": the card mosaic is
+  // a strong visual browsing tool, but its cover-art-first layout wasn't
+  // ever going to be the right fit for someone navigating by keyboard/
+  // screen reader (or anyone who just wants a dense, scannable list).
+  // Starts at 'grid' on every render — including the very first one on the
+  // server — so there's nothing for hydration to mismatch on; the
+  // useEffect below swaps in whatever was actually saved, same pattern
+  // hideDigital/collapsedPanels already use just above.
+  const [viewMode, setViewMode] = useState('grid');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkOwnership, setBulkOwnership] = useState('owned');
   const [bulkPlatform, setBulkPlatform] = useState('');
@@ -230,6 +241,27 @@ export default function DashboardClient({ userId, profile, initialGames }) {
       localStorage.setItem('gct_hide_digital', String(next));
       return next;
     });
+  }
+
+  // Same persisted-per-device idea as hideDigital just above — picking
+  // List view back every single visit would defeat the point for anyone
+  // who actually prefers it as their everyday view, not just a one-off.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('gct_view_mode');
+      if (saved === 'list' || saved === 'grid') setViewMode(saved);
+    } catch {
+      // ignore malformed/missing localStorage value
+    }
+  }, []);
+
+  function changeViewMode(next) {
+    setViewMode(next);
+    try {
+      localStorage.setItem('gct_view_mode', next);
+    } catch {
+      // ignore — worst case it just doesn't stick between visits
+    }
   }
 
   function togglePanel(key) {
@@ -2392,6 +2424,36 @@ export default function DashboardClient({ userId, profile, initialGames }) {
               {selectMode ? <Check aria-hidden="true" /> : <ListChecks aria-hidden="true" />}
               {selectMode ? 'Done selecting' : 'Select items'}
             </button>
+            {/* Grid/List view toggle — see ROADMAP.md "Screen readers
+                (VoiceOver / TalkBack)": a real alternative to the cover-art
+                mosaic, not just a smaller version of it. Rendered as a
+                two-button group (rather than one button that flips state
+                silently) so the current view is always visible as a
+                pressed/unpressed pair, same as a toolbar's bold/italic
+                toggle would be — aria-pressed carries that state to
+                assistive tech, not just the `.active` class's visual one. */}
+            <div className="view-toggle" role="group" aria-label="Collection view">
+              <button
+                type="button"
+                className={`btn-ghost${viewMode === 'grid' ? ' active' : ''}`}
+                onClick={() => changeViewMode('grid')}
+                aria-pressed={viewMode === 'grid'}
+                aria-label="Grid view"
+                title="Grid view"
+              >
+                <LayoutGrid aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`btn-ghost${viewMode === 'list' ? ' active' : ''}`}
+                onClick={() => changeViewMode('list')}
+                aria-pressed={viewMode === 'list'}
+                aria-label="List view"
+                title="List view"
+              >
+                <Rows3 aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {/* Filters, Select/Views, and the Play Next/Recommended/value-chart/
@@ -2411,14 +2473,26 @@ export default function DashboardClient({ userId, profile, initialGames }) {
           />
           <div className={`dash-tools${toolsOpen ? ' open' : ''}`}>
             <div className="dash-tools-header">
-              <h3>Tools</h3>
+              {/* h2, not h3 — this panel sits at the same heading level as
+                  the Settings panel above (see ROADMAP.md "Screen readers
+                  (VoiceOver / TalkBack)"): both are top-level sibling
+                  sections of the page's own h1, not nested under one
+                  another. Everything under here (Filters/Views/Insights'
+                  own headings, the individual panel titles inside
+                  Insights) steps down from this one instead of floating
+                  at the same level with no parent to announce. */}
+              <h2>Tools</h2>
               <button type="button" className="btn-icon" onClick={() => setToolsOpen(false)} aria-label="Close">
                 <X aria-hidden="true" />
               </button>
             </div>
 
             <div className="dash-tools-section">
-              <div className="dash-tools-section-label">Filters</div>
+              {/* h3, one level under the panel's own "Tools" h2 just above
+                  — was a plain unlabeled div, so a screen reader jumping
+                  by heading had no way to tell Filters/Views/Insights
+                  apart as distinct groups within the panel. */}
+              <h3 className="dash-tools-section-label">Filters</h3>
               <div className="filters-grid">
                 <select value={fType} onChange={(e) => setFType(e.target.value)}>
                   <option value="">All types</option>
@@ -2504,7 +2578,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
             </div>
 
             <div className="dash-tools-section">
-              <div className="dash-tools-section-label">Views</div>
+              <h3 className="dash-tools-section-label">Views</h3>
               {savedViews.length === 0 ? (
                 <div className="sub" style={{ margin: '0 0 12px' }}>
                   No saved views yet — set the search/filters/sort the way you want, then save it below as a
@@ -2552,12 +2626,12 @@ export default function DashboardClient({ userId, profile, initialGames }) {
             </div>
 
             <div className="dash-tools-section">
-              <div className="dash-tools-section-label">Insights</div>
+              <h3 className="dash-tools-section-label">Insights</h3>
 
               {onThisDay.length > 0 && (
                 <div className="form-card" style={{ margin: '0 0 16px', maxWidth: 'none' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>On this day</h3>
+                    <h4 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>On this day</h4>
                     <CollapseToggle collapsed={collapsedPanels.onthisday} onToggle={() => togglePanel('onthisday')} />
                   </div>
                   {!collapsedPanels.onthisday && (
@@ -2597,7 +2671,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
               {!recsError && recommendations && recommendations.length > 0 && (
                 <div className="recommend-panel">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <h3 className="recommend-heading" style={{ margin: 0 }}>Recommended for you</h3>
+                    <h4 className="recommend-heading" style={{ margin: 0 }}>Recommended for you</h4>
                     <CollapseToggle collapsed={collapsedPanels.recommend} onToggle={() => togglePanel('recommend')} />
                   </div>
                   {!collapsedPanels.recommend && (
@@ -2623,7 +2697,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
               {!recsError && recommendations && recommendations.length === 0 && (
                 <div className="recommend-panel">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <h3 className="recommend-heading" style={{ margin: 0 }}>Recommended for you</h3>
+                    <h4 className="recommend-heading" style={{ margin: 0 }}>Recommended for you</h4>
                     <CollapseToggle collapsed={collapsedPanels.recommend} onToggle={() => togglePanel('recommend')} />
                   </div>
                   {!collapsedPanels.recommend && (
@@ -2638,7 +2712,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
               {!collectorsError && collectors && collectors.length > 0 && (
                 <div className="recommend-panel">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <h3 className="recommend-heading" style={{ margin: 0 }}>Collectors you might like</h3>
+                    <h4 className="recommend-heading" style={{ margin: 0 }}>Collectors you might like</h4>
                     <CollapseToggle collapsed={collapsedPanels.collectors} onToggle={() => togglePanel('collectors')} />
                   </div>
                   {!collapsedPanels.collectors && (
@@ -2659,7 +2733,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
               {!wantlistError && wantlistMatches && wantlistMatches.length > 0 && (
                 <div className="recommend-panel">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <h3 className="recommend-heading" style={{ margin: 0 }}>Wishlist matches</h3>
+                    <h4 className="recommend-heading" style={{ margin: 0 }}>Wishlist matches</h4>
                     <CollapseToggle collapsed={collapsedPanels.wantlist} onToggle={() => togglePanel('wantlist')} />
                   </div>
                   {!collapsedPanels.wantlist && (
@@ -2680,7 +2754,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
 
               <div className="form-card" style={{ margin: '0 0 16px', maxWidth: 'none' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>Collection value over time</h3>
+                  <h4 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>Collection value over time</h4>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     {!collapsedPanels.value && (
                       <button className="btn-ghost" type="button" onClick={() => recordSnapshot()} disabled={snapshotSaving}>
@@ -2717,7 +2791,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
               {platformCounts.length > 0 && (
                 <div className="form-card" style={{ margin: '0 0 4px', maxWidth: 'none' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>Browse by system</h3>
+                    <h4 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>Browse by system</h4>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       {fPlat && !collapsedPanels.systemtiles && (
                         <>
@@ -2832,6 +2906,17 @@ export default function DashboardClient({ userId, profile, initialGames }) {
             <div className="empty-state" ref={gridSectionRef}>
               <span className="empty-state-icon-badge"><SearchX aria-hidden="true" /></span>
               <div>No items match your filters.</div>
+            </div>
+          ) : viewMode === 'list' ? (
+            <div ref={gridSectionRef}>
+              <CollectionListView
+                games={filtered}
+                currency={currency}
+                onRowClick={(g) => setDetailGame(g)}
+                selectMode={selectMode}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelected}
+              />
             </div>
           ) : (
             <div className="grid" ref={gridSectionRef}>

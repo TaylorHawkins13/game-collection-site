@@ -101,10 +101,22 @@ export default function DashboardSidebar() {
         onClick={() => setOpen(false)}
         aria-hidden="true"
       />
-      <aside className={`dashboard-sidebar${open ? ' open' : ''}`}>
+      {/* <nav>, not <aside> — see ROADMAP.md "Screen readers (VoiceOver /
+          TalkBack)". This is genuine site navigation (a list of
+          destinations under /dashboard), not tangential/related content,
+          so "navigation" is the semantically correct landmark role here,
+          not "complementary". aria-label distinguishes it from Navbar.jsx's
+          and MobileBottomNav.jsx's own <nav> elements, both also present
+          on every /dashboard/* page. */}
+      <nav className={`dashboard-sidebar${open ? ' open' : ''}`} aria-label="Dashboard">
         {NAV_SECTIONS.map((section, i) => (
           <div className="dashboard-sidebar-section" key={section.heading || `section-${i}`}>
-            {section.heading && <div className="dashboard-sidebar-heading">{section.heading}</div>}
+            {/* h3 — a real heading rather than a plain styled div, so a
+                screen reader navigating by heading can jump straight to
+                "Insights & reports"/"Utilities"/"Account" instead of
+                hearing every link in the sidebar read out flat with no
+                grouping. */}
+            {section.heading && <h3 className="dashboard-sidebar-heading">{section.heading}</h3>}
             {section.links.map((link) => (
               <Link
                 key={link.href}
@@ -117,7 +129,7 @@ export default function DashboardSidebar() {
             ))}
           </div>
         ))}
-      </aside>
+      </nav>
     </>
   );
 }

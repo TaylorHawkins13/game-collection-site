@@ -69,7 +69,13 @@ export default function MobileBottomNav() {
   if (!profile) {
     return (
       <div className="mobile-bottom-nav-wrap">
-        <nav className="mobile-bottom-nav" aria-label="Primary">
+        {/* Renamed from "Primary" — see ROADMAP.md "Screen readers
+            (VoiceOver / TalkBack)": Navbar.jsx's own <nav> is always in the
+            DOM alongside this one (its links just collapse into a
+            hamburger drawer at phone widths rather than disappearing), so
+            "Primary" read as ambiguous next to that <nav>'s own label —
+            this one's specifically the phone bottom tab bar. */}
+        <nav className="mobile-bottom-nav" aria-label="Mobile tab bar">
           <Link href="/players" className={`mobile-bottom-nav-item${pathname.startsWith('/players') ? ' active' : ''}`}>
             <Search aria-hidden="true" />
             <span>Search</span>
@@ -93,7 +99,7 @@ export default function MobileBottomNav() {
 
   return (
     <div className="mobile-bottom-nav-wrap">
-      <nav className="mobile-bottom-nav" aria-label="Primary">
+      <nav className="mobile-bottom-nav" aria-label="Mobile tab bar">
         {left.map(({ href, label, match, Icon }) => (
           <Link key={label} href={href} className={`mobile-bottom-nav-item${pathname.startsWith(match) ? ' active' : ''}`}>
             <Icon aria-hidden="true" />

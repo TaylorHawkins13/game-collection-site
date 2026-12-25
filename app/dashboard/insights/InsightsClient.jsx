@@ -222,13 +222,18 @@ export default function InsightsClient({ games, currency }) {
         </div>
       ) : (
         <div className="insights-grid">
+          {/* h2 here, not h3 — see ROADMAP.md "Screen readers (VoiceOver /
+              TalkBack)". These six panels are top-level sections of this
+              page, siblings of the h1 above and of "Made for what you
+              collect" below, not children of anything — h3 skipped a
+              level and left them floating with no real parent heading. */}
           <div className="insights-panel">
-            <h3>By type</h3>
+            <h2>By type</h2>
             <BarList rows={byType} emptyText="Nothing to show yet." />
           </div>
 
           <div className="insights-panel">
-            <h3>Value by type</h3>
+            <h2>Value by type</h2>
             <p className="sub" style={{ marginTop: -6, marginBottom: 10 }}>
               {totalValue > 0 ? `${formatMoney(totalValue, currency)} tracked total, digital items excluded.` : 'No priced items yet.'}
             </p>
@@ -236,23 +241,23 @@ export default function InsightsClient({ games, currency }) {
           </div>
 
           <div className="insights-panel">
-            <h3>By platform</h3>
+            <h2>By platform</h2>
             <BarList rows={byPlatform} emptyText="No platforms logged yet (games/consoles only)." />
           </div>
 
           <div className="insights-panel">
-            <h3>By genre</h3>
+            <h2>By genre</h2>
             <BarList rows={byGenre} emptyText="No genres logged yet (video games only)." />
           </div>
 
           <div className="insights-panel">
-            <h3>Spending by month</h3>
+            <h2>Spending by month</h2>
             <p className="sub" style={{ marginTop: -6, marginBottom: 10 }}>Last 12 months with a recorded purchase price.</p>
             <BarList rows={spendingByMonth} formatValue={(v) => formatMoney(v, currency)} emptyText="No purchase prices with dates logged yet." limit={12} />
           </div>
 
           <div className="insights-panel">
-            <h3>Busiest month for adding items</h3>
+            <h2>Busiest month for adding items</h2>
             <p className="sub" style={{ marginTop: -6, marginBottom: 10 }}>Across every year, which calendar month you add the most.</p>
             <BarList rows={busiestMonth} emptyText="Nothing to show yet." limit={12} />
           </div>

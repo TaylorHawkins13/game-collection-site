@@ -63,8 +63,16 @@ export default function Navbar() {
     window.location.href = '/';
   }
 
+  // aria-label so this is distinguishable from MobileBottomNav.jsx's own
+  // <nav> (both are in the DOM at once on phone widths — the top bar's
+  // links just collapse into the hamburger drawer rather than
+  // disappearing) and from DashboardSidebar.jsx's own <nav> on
+  // /dashboard/* routes — see ROADMAP.md "Screen readers (VoiceOver /
+  // TalkBack)": a screen reader's landmark list used to show two or
+  // three unlabeled/identically-labeled "navigation" regions with no way
+  // to tell which was which.
   return (
-    <nav className="navbar">
+    <nav className="navbar" aria-label="Main">
       <Link href="/" className="brand" onClick={() => setMenuOpen(false)}>
         <Image src="/brand/icon.png" alt="" width={34} height={34} className="logo" />
         Shelf Life

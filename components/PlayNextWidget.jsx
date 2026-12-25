@@ -67,7 +67,12 @@ export default function PlayNextWidget({ games, onOpen, collapsed, onToggleColla
     return (
       <div className="playnext-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <h3 className="playnext-heading" style={{ margin: 0 }}>What should I play next?</h3>
+          {/* h4 — this widget always renders as a sibling of DashboardClient.
+              jsx's other Tools > Insights panels ("On this day",
+              "Recommended for you", etc.), which all sit one level under
+              the Insights h3; see ROADMAP.md "Screen readers (VoiceOver /
+              TalkBack)" for why that nesting matters. */}
+          <h4 className="playnext-heading" style={{ margin: 0 }}>What should I play next?</h4>
           <CollapseToggle collapsed={collapsed} onToggle={onToggleCollapse} />
         </div>
         {!collapsed && (
@@ -82,7 +87,7 @@ export default function PlayNextWidget({ games, onOpen, collapsed, onToggleColla
   return (
     <div className="playnext-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <h3 className="playnext-heading" style={{ margin: 0 }}>What should I play next?</h3>
+        <h4 className="playnext-heading" style={{ margin: 0 }}>What should I play next?</h4>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {!collapsed && (
             <button className="btn-ghost" type="button" onClick={suggest}>
