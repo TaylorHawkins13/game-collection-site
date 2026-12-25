@@ -72,6 +72,7 @@ const EMPTY = {
   title: '',
   platforms: [],
   genre: '',
+  release_year: '',
   barcode: '',
   tags: [],
   cover: '',
@@ -165,6 +166,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
         title: source.title || '',
         platforms: source.platforms || [],
         genre: source.genre || '',
+        release_year: source.release_year ?? '',
         barcode: source.barcode || '',
         tags: source.tags || [],
         cover: source.cover || '',
@@ -821,6 +823,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     set('series', item.series || form.series);
     if (item.issue_number) set('issue_number', item.issue_number);
     set('cover', item.cover || form.cover);
+    if (item.year) set('release_year', item.year);
     setSearchResults([]);
     setSearchHint(`Filled from Comic Vine: ${item.name} — looking up writer/artist…`);
     try {
@@ -855,6 +858,7 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     set('cover', item.cover || form.cover);
     if (item.theme) set('card_set', item.theme);
     if (item.setNum) set('card_number', item.setNum);
+    if (item.year) set('release_year', item.year);
     setSearchResults([]);
     setSearchHint(`Filled from Rebrickable: ${item.name} — looking up minifigures…`);
     try {
@@ -885,6 +889,17 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     }
     set('title', item.name || form.title);
     set('cover', item.cover || form.cover);
+    // Universal across every kind handled below (card/book/manga/movie/
+    // console/music/the default IGDB-games branch) — whichever lookup
+    // happened to return a year gets applied the same way, rather than
+    // repeating this in each branch. Consoles have no year field today
+    // (lib/consoleList.js is a static catalogue, not a dated API), and
+    // TCGdex/Pokémon's card branch has none either (see app/api/card-
+    // search/route.js's comment on why that one's deliberately not
+    // fetched) — both simply leave the field untouched rather than clear
+    // it, so a manually-typed year a user already entered survives a
+    // re-search that can't improve on it.
+    if (item.year) set('release_year', item.year);
     if (item.kind === 'card') {
       if (item.set) set('card_set', item.set);
       if (item.number) set('card_number', item.number);
@@ -1011,6 +1026,10 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
       // column existed, just made explicit now instead of implicit.
       price_currency: form.price === '' ? null : form.price_currency || currency,
       purchase_date: form.purchase_date || null,
+      // Universal — unlike most of the fields below, not cleared per type,
+      // since any item type can have a genuine original release year (see
+      // the field's own comment above for why this isn't type-gated).
+      release_year: form.release_year === '' || form.release_year == null ? null : parseInt(form.release_year, 10),
       // keep the fields that don't apply to this type cleared out
       platforms: isGame ? form.platforms : [],
       play_status: isGame ? form.play_status : 'backlog',
@@ -1764,6 +1783,35 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
               onChange={(e) => set('barcode', e.target.value)}
             />
           </div>
+        </div>
+
+        <div className="field">
+          {/* Applies to every type, not just the ones auto-fill currently
+              covers — a plain, always-editable field rather than a
+              type-gated one, since even a type whose search doesn't return
+              a year (Pokémon cards, Funko Pops) still has a real original
+              release year you can type in by hand. Auto-filled from
+              whichever external source returned one (see applySearchResult/
+              applyComicResult/applyLegoResult below) wherever the lookup
+              exposes it; left blank otherwise rather than guessed. Powers
+              the decade-spanning milestone badges — see
+              award_achievements_for in trophy-variety-migration.sql /
+              release-year-migration.sql — but only for items saved or
+              re-searched after this field existed; it does not retroactively
+              fill in for anything already in your collection. */}
+          <label htmlFor="gm-release-year">Release year</label>
+          <input
+            id="gm-release-year"
+            type="number"
+            inputMode="numeric"
+            min="1800"
+            max="2100"
+            step="1"
+            value={form.release_year}
+            onChange={(e) => set('release_year', e.target.value)}
+            placeholder="e.g. 1998"
+            style={{ maxWidth: 140 }}
+          />
         </div>
 
         <div className="field">

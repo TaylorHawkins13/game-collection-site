@@ -157,6 +157,14 @@ async function searchScryfall(q) {
   // keeps the dropdown scrollable rather than fetching everything Scryfall has.
   return (data.data || []).slice(0, 30).map((card) => {
     const images = card.image_uris || card.card_faces?.[0]?.image_uris || {};
+    // Scryfall's Card object carries released_at ("yyyy-mm-dd") directly —
+    // no extra request needed, unlike the Pokémon/TCGdex side above, whose
+    // release date lives only on a separate Set endpoint it isn't worth an
+    // extra per-result fetch to reach (see searchPokemon's own comment).
+    // That's a real, deliberate asymmetry between the two card sources
+    // here, not an oversight — Pokémon results simply come back with no
+    // year, same as Funko Pops and the static console catalogue.
+    const year = card.released_at ? new Date(card.released_at).getFullYear() : null;
     return {
       kind: 'card',
       id: `scryfall-${card.id}`,
@@ -166,7 +174,8 @@ async function searchScryfall(q) {
       number: card.collector_number || '',
       publisher: 'Magic: The Gathering',
       player_name: '',
-      subtitle: [card.set_name, card.collector_number].filter(Boolean).join(' · '),
+      year,
+      subtitle: [card.set_name, card.collector_number, year].filter(Boolean).join(' · '),
     };
   });
 }

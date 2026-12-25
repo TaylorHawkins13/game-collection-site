@@ -93,6 +93,21 @@ create table if not exists games (
   title text not null,
   platforms text[] not null default '{}',
   genre text default '',
+  -- The item's own original release year (not when you bought it — that's
+  -- purchase_date above) — added via release-year-migration.sql (Dec
+  -- 2026) specifically to make decade-spanning milestone badges possible
+  -- (see achievement_defs/award_achievements_for below: 'decades-3'/
+  -- 'decades-5'). Auto-filled by GameModal.jsx's applySearchResult/
+  -- applyComicResult/applyLegoResult wherever the matching external
+  -- lookup (IGDB, Comic Vine, Rebrickable, Open Library, AniList,
+  -- Scryfall, TCMDb/OMDb-style movie lookup, MusicBrainz) returns one, and
+  -- always manually editable too — Pokémon cards (TCGdex has no cheap
+  -- release-date field) and consoles (static catalogue, no API) are the
+  -- two types that never auto-fill it, same graceful-degradation pattern
+  -- every other type-specific field here already follows. Nullable, and
+  -- deliberately not backfilled for anything saved before this column
+  -- existed — only a future save or re-search populates it.
+  release_year integer,
   cover text default '',
   ownership text not null default 'owned' check (ownership in ('owned','wishlist','sold')),
   condition text default '',
@@ -442,7 +457,17 @@ insert into achievement_defs (key, name, description, tier, sort_order) values
   ('notes-10',               'Archivist',           'Write notes on 10 items.',                          'silver', 33),
   ('condition-photos-5',     'Detail Oriented',     'Attach condition photos to 5 items.',               'silver', 34),
   ('forsale-5',              'Yard Sale',           'Mark 5 owned items for sale.',                      'bronze', 35),
-  ('sold-10',                'Downsizer',           'Mark 10 items as sold.',                            'silver', 36)
+  ('sold-10',                'Downsizer',           'Mark 10 items as sold.',                            'silver', 36),
+  -- Decade-spanning — the one breadth signal trophy-variety-migration.sql
+  -- explicitly called out as not buildable yet (no release-date field
+  -- existed on games at the time). release-year-migration.sql added
+  -- release_year; these two are the badges it was added for. Thresholds
+  -- of 3/5 (vs. the 5/10 every other breadth badge uses) are deliberately
+  -- lower — a real collection spanning even 3 decades is already a
+  -- meaningful spread, and 10 decades isn't realistically reachable for
+  -- anything a person actually collects.
+  ('decades-3',              'Decade Hopper',       'Own items spanning 3 different decades.',           'silver', 37),
+  ('decades-5',              'Time Capsule',        'Own items spanning 5 different decades.',           'gold',   38)
 on conflict (key) do nothing;
 
 create table if not exists user_achievements (
@@ -521,6 +546,7 @@ declare
   v_condition_photos int;
   v_forsale int;
   v_sold int;
+  v_decades int;
   v_earned_count int;
   v_total_defs int;
   v_new_keys text[];
@@ -567,6 +593,14 @@ begin
   select count(*) into v_condition_photos from games where user_id = p_user_id and array_length(condition_photos, 1) > 0;
   select count(*) into v_forsale from games where user_id = p_user_id and for_sale = true;
   select count(*) into v_sold from games where user_id = p_user_id and ownership = 'sold';
+  -- Integer-divide each item's release_year by 10 to bucket it into a
+  -- decade (1987 -> 198, 2015 -> 201), then count distinct buckets. Items
+  -- with no release_year (anything saved before this column existed, or a
+  -- type/source that doesn't auto-fill it — see release_year's own
+  -- comment on the games table above) are simply excluded rather than
+  -- miscounted as some shared "unknown" decade.
+  select count(distinct release_year / 10) into v_decades
+    from games where user_id = p_user_id and release_year is not null;
 
   with ins as (
     insert into user_achievements (user_id, key)
@@ -606,7 +640,9 @@ begin
       ('notes-10',               v_noted              >= 10),
       ('condition-photos-5',     v_condition_photos   >= 5),
       ('forsale-5',              v_forsale            >= 5),
-      ('sold-10',                v_sold               >= 10)
+      ('sold-10',                v_sold               >= 10),
+      ('decades-3',              v_decades            >= 3),
+      ('decades-5',              v_decades            >= 5)
     ) as t(k, cond)
     where t.cond
     on conflict do nothing
