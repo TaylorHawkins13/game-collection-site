@@ -190,10 +190,12 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     // it open, and it's exactly the kind of small surprise that's easy to
     // miss if it starts collapsed.
     onthisday: false,
-    // Also expanded by default — it's new this month and the whole point
-    // is a visible prompt, not something buried behind a "Show" click (see
-    // CHANGELOG.md / ROADMAP.md item 17).
-    challenge: false,
+    // Collapsed by default (see CHANGELOG.md) — it moved out of the Tools
+    // drawer and onto the main dashboard view so it's not missed entirely,
+    // but expanded-by-default there made the top of the page too tall;
+    // this way it's a one-line "Hide"/"Show" row like the panels above
+    // until someone actually wants to open it.
+    challenge: true,
   });
   const [hideDigital, setHideDigital] = useState(false);
   // Filters, Select/Views, and the four Insights panels above all live in
