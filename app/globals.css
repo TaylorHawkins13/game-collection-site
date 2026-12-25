@@ -355,6 +355,30 @@ textarea {
   color: var(--text);
 }
 
+/* iPad portrait at exactly 768px (an iPad mini/standard iPad's narrowest
+   width) wrapped the 7-item nav-links row onto 2 lines — confirmed via
+   real measurement (Dec 2026, ROADMAP.md "iPad-specific polish") that
+   834px and up already fit on one line with no changes needed, so this
+   is deliberately scoped to the narrow gap between the phone-hamburger
+   cutover (640px, where .nav-links becomes an entirely different
+   off-canvas drawer — this range must stay above that so it never
+   touches the drawer's own spacing) and 800px. Trims gaps/padding just
+   enough to reclaim one line; nothing here changes how the row looks at
+   834px+, where it was already fine. */
+@media (min-width: 641px) and (max-width: 800px) {
+  .nav-links {
+    gap: 2px;
+  }
+  .nav-link {
+    padding: 8px 6px;
+  }
+  .navbar,
+  .container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
 /* The Discover/Account dropdown triggers (components/ActionMenu.jsx,
    rendered with triggerClassName="nav-link nav-link-menu-trigger") are
    <button>s wearing .nav-link's look — this just strips the browser's
@@ -846,12 +870,24 @@ button:disabled {
    so they never inherited the shared 8px, and rendered dead square next
    to real <button>s using the same class right beside them. Found in a
    button-shape consistency pass. */
+/* min-height: 44px on the 4 button styles below used to only apply
+   inside the phone media query further down — meaning every one of
+   these buttons sat at ~39px tall (10px vertical padding + line-height)
+   everywhere above 640px, tablet included. Found auditing real iPad
+   layout metrics (Dec 2026, ROADMAP.md "iPad-specific polish"): a 39px
+   target is a bit small to tap reliably with a finger, same Apple HIG
+   44pt minimum every other interactive control site-wide already
+   follows (form fields, .mobile-bottom-nav-item, .nav-toggle). Made
+   universal rather than tablet-scoped — 5px taller costs nothing
+   visually on desktop/mouse, so there's no reason to keep two
+   definitions of the same rule for different widths. */
 .btn-primary {
   background: linear-gradient(135deg, var(--accent-gold), var(--accent-mint));
   color: var(--ink);
   padding: 10px 18px;
   font-weight: 600;
   border-radius: 8px;
+  min-height: 44px;
 }
 .btn-primary:hover {
   opacity: 0.92;
@@ -863,6 +899,7 @@ button:disabled {
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
+  min-height: 44px;
 }
 .btn-ghost:hover {
   background: var(--card-hover);
@@ -878,6 +915,7 @@ button:disabled {
   padding: 9px 10px;
   line-height: 0;
   border-radius: 8px;
+  min-height: 44px;
 }
 /* Sized here (not just relying on `line-height: 0`, which only tightens
    vertical spacing) since .btn-icon is shared with a few plain "✕"/"⋯"
@@ -898,6 +936,7 @@ button:disabled {
   padding: 10px 14px;
   border: 1px solid var(--danger);
   border-radius: 8px;
+  min-height: 44px;
 }
 
 /* ---------- Cards / grid ---------- */
@@ -2761,7 +2800,17 @@ button.badge.tag:hover {
   color: var(--accent-gold);
   font-weight: 600;
 }
-@media (max-width: 900px) {
+/* Bumped from 900px to 1180px (Dec 2026, real iPad layout metrics —
+   ROADMAP.md "iPad-specific polish"): the persistent 210px sidebar below
+   900px was still showing at iPad landscape widths (1024px for an iPad
+   mini/standard iPad), leaving only ~786px for the actual collection
+   grid and capping it at 3 columns when the screen has real room for
+   4-5. 1180px covers that landscape range while still leaving iPad Air/
+   Pro's wider landscape sizes (1194px+) with the persistent sidebar,
+   since those already render comfortably with it — confirmed the grid's
+   own auto-fill/minmax sizing already handles the rest, no grid CSS
+   changes needed once the sidebar stops eating the width at this range. */
+@media (max-width: 1180px) {
   .dashboard-shell {
     display: block;
   }
@@ -4761,16 +4810,11 @@ button.badge.tag:hover {
     bottom: calc(64px + env(safe-area-inset-bottom));
   }
 
-  /* Tap targets: buttons and form controls were sized for a mouse
-     cursor (10px padding, no minimum height) — comfortably clickable,
-     but tight for a thumb. Bump the minimum height up on touch-sized
-     screens without changing how anything looks on desktop. */
-  .btn-primary,
-  .btn-ghost,
-  .btn-danger,
-  .btn-icon {
-    min-height: 44px;
-  }
+  /* Tap targets: .btn-primary/.btn-ghost/.btn-danger/.btn-icon's own
+     min-height: 44px moved to their base rules (Dec 2026, iPad polish —
+     see those rules' own comment) since tablet widths needed the exact
+     same fix this phone block already had; only the form-field minimum
+     height below is still phone-scoped. */
   .field input[type='text'],
   .field input[type='email'],
   .field input[type='password'],
