@@ -98,6 +98,7 @@ export default async function ProfilePage({ params }) {
     { data: customLists },
     { data: rarityRows },
     { data: ownActivityRaw },
+    { data: rateRows },
   ] = await Promise.all([
     canView
       ? supabase.from('games').select('*').eq('user_id', profile.id).order('title', { ascending: true })
@@ -137,6 +138,10 @@ export default async function ProfilePage({ params }) {
           .order('created_at', { ascending: false })
           .limit(10)
       : Promise.resolve({ data: [] }),
+    // For estimateCollectionValue's currency conversion below — same
+    // table the leaderboard already reads (see app/leaderboard/page.js),
+    // publicly readable regardless of canView.
+    supabase.from('currency_rates_to_usd').select('code, rate_to_usd'),
   ]);
 
   // Same shape-guard /feed's own query applies: an event whose game or
@@ -209,8 +214,16 @@ export default async function ProfilePage({ params }) {
   // Same blend DashboardClient's own "Collection value" stat uses: the
   // last eBay check where there is one, purchase price otherwise, digital
   // items excluded. Shown in the collector's own currency, not the
-  // viewer's — it's their collection, their prices.
-  const { total: collectionValue } = estimateCollectionValue(games || []);
+  // viewer's — it's their collection, their prices. Converts any item
+  // priced in a different currency into profile.currency before summing
+  // (see ROADMAP.md "Live currency conversion", lib/valueSnapshot.js) —
+  // previously summed raw numbers across currencies as if they were the
+  // same unit.
+  const currencyRates = Object.fromEntries((rateRows || []).map((r) => [r.code, r.rate_to_usd]));
+  const { total: collectionValue } = estimateCollectionValue(games || [], {
+    rates: currencyRates,
+    targetCurrency: profile.currency || 'USD',
+  });
   const showcaseGames = (games || [])
     .filter((g) => g.showcase_order != null)
     .sort((a, b) => a.showcase_order - b.showcase_order);

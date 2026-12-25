@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { formatMoney } from '@/lib/currency';
 import { TYPE_LABELS, CATEGORY_ORDER } from '@/lib/mosaicData';
+import { convertAmount } from '@/lib/valueSnapshot';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -10,8 +11,18 @@ const MONTH_NAMES = [
 
 const PLAY_STATUS_LABELS = { backlog: 'Backlog', playing: 'Playing', completed: 'Completed', abandoned: 'Abandoned' };
 
-function itemValue(g) {
-  return g.market_price != null ? g.market_price : g.price != null ? g.price : 0;
+// Same "market price if checked, purchase price otherwise" blend as
+// lib/valueSnapshot.js's estimateCollectionValue, converted into
+// `targetCurrency` using `rates` (see ROADMAP.md "Live currency
+// conversion") — an item priced in a different currency than your main
+// one no longer silently adds in as if it were the same unit. `rates`
+// missing/empty falls back to an unconverted value (convertAmount's own
+// 1:1 passthrough), same as before this existed.
+function itemValue(g, targetCurrency, rates) {
+  const usingMarket = g.market_price != null;
+  const raw = usingMarket ? g.market_price : g.price != null ? g.price : 0;
+  const itemCurrency = (usingMarket ? g.market_price_currency : g.price_currency) || targetCurrency;
+  return convertAmount(raw, itemCurrency, targetCurrency, rates);
 }
 
 // Plain "how many of each value" tally for one field across a list of
@@ -60,7 +71,7 @@ function BarList({ rows, formatValue = (v) => v, emptyText, limit = 8 }) {
   );
 }
 
-export default function InsightsClient({ games, currency }) {
+export default function InsightsClient({ games, currency, rates }) {
   const owned = useMemo(() => games.filter((g) => g.ownership === 'owned'), [games]);
 
   const byType = useMemo(() => {
@@ -97,11 +108,11 @@ export default function InsightsClient({ games, currency }) {
     const sums = {};
     owned.forEach((g) => {
       if (g.copy_type === 'digital') return;
-      const v = itemValue(g);
+      const v = itemValue(g, currency, rates);
       if (v > 0) sums[g.item_type] = (sums[g.item_type] || 0) + v;
     });
     return CATEGORY_ORDER.filter((t) => sums[t]).map((t) => ({ label: TYPE_LABELS[t] || t, value: sums[t] }));
-  }, [owned]);
+  }, [owned, currency, rates]);
 
   const totalValue = useMemo(() => valueByType.reduce((sum, r) => sum + r.value, 0), [valueByType]);
 
@@ -109,8 +120,13 @@ export default function InsightsClient({ games, currency }) {
     const sums = {};
     owned.forEach((g) => {
       if (g.copy_type === 'digital' || !g.purchase_date) return;
-      const v = g.price != null ? g.price : 0;
-      if (v <= 0) return;
+      const raw = g.price != null ? g.price : 0;
+      if (raw <= 0) return;
+      // Purchase price specifically (not the market-price blend
+      // itemValue() uses above) — "spending" means what you actually
+      // paid, converted via the same price_currency field that's its
+      // own currency of record.
+      const v = convertAmount(raw, g.price_currency || currency, currency, rates);
       const d = new Date(g.purchase_date);
       if (Number.isNaN(d.getTime())) return;
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -123,7 +139,7 @@ export default function InsightsClient({ games, currency }) {
         const [y, m] = key.split('-');
         return { label: `${MONTH_NAMES[parseInt(m, 10) - 1]} ${y}`, value };
       });
-  }, [owned]);
+  }, [owned, currency, rates]);
 
   const busiestMonth = useMemo(() => {
     const counts = new Array(12).fill(0);

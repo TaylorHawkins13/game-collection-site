@@ -349,6 +349,24 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [currency, setCurrency] = useState(profile?.currency || 'USD');
+  // Exchange rates for converting a mixed-currency collection's items
+  // into one common `currency` before summing (see lib/valueSnapshot.js,
+  // ROADMAP.md "Live currency conversion") — same currency_rates_to_usd
+  // table the leaderboard already reads, fetched once here since this is
+  // a client component (the leaderboard's equivalent fetch happens
+  // server-side in app/leaderboard/page.js). {} until it loads, which
+  // estimateCollectionValue treats as "no rates yet" and falls back to an
+  // unconverted sum rather than erroring.
+  const [currencyRates, setCurrencyRates] = useState({});
+  useEffect(() => {
+    supabase
+      .from('currency_rates_to_usd')
+      .select('code, rate_to_usd')
+      .then(({ data }) => {
+        if (data) setCurrencyRates(Object.fromEntries(data.map((r) => [r.code, r.rate_to_usd])));
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [settingsForm, setSettingsForm] = useState({
     display_name: profile?.display_name || '',
     bio: profile?.bio || '',
@@ -561,7 +579,10 @@ export default function DashboardClient({ userId, profile, initialGames }) {
   }, []);
 
   async function recordSnapshot(gamesList) {
-    const { total, itemCount } = estimateCollectionValue(gamesList || games);
+    const { total, itemCount } = estimateCollectionValue(gamesList || games, {
+      rates: currencyRates,
+      targetCurrency: currency,
+    });
     setSnapshotSaving(true);
     const { data, error } = await supabase
       .from('value_snapshots')
@@ -790,7 +811,11 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     // Same blend as the value-over-time chart: last checked eBay price
     // where you've got one, purchase price otherwise — so checking a
     // price actually moves this number instead of only the chart below.
-    const { total: totalValue } = estimateCollectionValue(games);
+    // Converts every item into `currency` before summing (see
+    // ROADMAP.md "Live currency conversion") — an item priced in a
+    // different currency than your main one no longer gets added in as
+    // if it were the same unit.
+    const { total: totalValue } = estimateCollectionValue(games, { rates: currencyRates, targetCurrency: currency });
     return [
       { num: games.length, label: 'Total items' },
       { num: owned.length, label: 'Owned' },
@@ -798,7 +823,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
       { num: completed, label: 'Completed' },
       { num: formatMoney(totalValue, currency), label: 'Collection value' },
     ];
-  }, [games, currency]);
+  }, [games, currency, currencyRates]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
