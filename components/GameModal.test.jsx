@@ -109,3 +109,39 @@ describe('GameModal — Type selector switches the right field block in and out'
     expect(screen.getByLabelText('This is an exclusive / special variant')).toBeTruthy();
   });
 });
+
+// Broader coverage, one row per item_type — the Board Game/Action Figure
+// tests above are deliberately kept as their own named tests (they're
+// tied to a real, already-shipped bug), but every other type gets the
+// same two checks here: (1) a field/label unique to that type actually
+// renders, confirming its own block didn't silently stop showing, and
+// (2) the Copy (Physical/Digital) selector's visibility matches
+// lib/buildGameSavePayload.js's own force-to-Physical set exactly — console,
+// funko_pop, lego, vhs, board_game, and action_figure force Physical and
+// hide Copy; every other type keeps showing it. Keeping these two lists
+// in sync is exactly the kind of thing a silent regression could break
+// for a type nobody happens to manually click through after a change.
+describe('GameModal — every item type shows its own fields with the right Copy visibility', () => {
+  it.each([
+    ['comic', 'Series', true],
+    ['trading_card', 'Set / expansion', true],
+    ['vinyl', 'Artist', true],
+    ['book', 'Author', true],
+    ['dvd', 'Director', true],
+    ['vhs', 'Director', false],
+    ['cd', 'Artist', true],
+    ['console', 'Manufacturer', false],
+    ['funko_pop', 'Pop! #', false],
+    ['lego', 'Set number', false],
+    ['manga', 'Series', true],
+  ])('%s: shows its own "%s" field, Copy shown = %s', (itemType, labelText, copyShown) => {
+    renderModal();
+    selectType(itemType);
+    expect(screen.getByLabelText(labelText)).toBeTruthy();
+    if (copyShown) {
+      expect(screen.getByLabelText('Copy')).toBeTruthy();
+    } else {
+      expect(screen.queryByLabelText('Copy')).toBeNull();
+    }
+  });
+});
