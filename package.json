@@ -29,6 +29,9 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
     "vitest": "^4.1.11"
   }
 }
