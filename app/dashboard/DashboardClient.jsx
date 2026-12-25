@@ -2385,6 +2385,18 @@ export default function DashboardClient({ userId, profile, initialGames }) {
             ))}
           </div>
 
+          {/* Moved out of the Tools > Insights drawer and onto the main
+              dashboard view (see CHANGELOG.md) — Taylor's feedback after
+              the first version shipped there: it was too easy to never
+              notice unless you went looking for it. This is the one panel
+              from that drawer that's meant to be seen the moment you land
+              on your dashboard, not opted into. */}
+          <MonthlyChallengeWidget
+            games={games}
+            collapsed={collapsedPanels.challenge}
+            onToggleCollapse={() => togglePanel('challenge')}
+          />
+
           <div className="toolbar">
             <input
               type="text"
@@ -2665,12 +2677,6 @@ export default function DashboardClient({ userId, profile, initialGames }) {
                   )}
                 </div>
               )}
-
-              <MonthlyChallengeWidget
-                games={games}
-                collapsed={collapsedPanels.challenge}
-                onToggleCollapse={() => togglePanel('challenge')}
-              />
 
               <PlayNextWidget
                 games={games}
