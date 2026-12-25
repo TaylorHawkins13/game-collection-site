@@ -1,0 +1,29 @@
+name: CI
+
+# Runs the test suite automatically on every push/PR to main, so a
+# regression gets caught by GitHub itself (visible as a red/green check
+# on the commit) even if it slips past manual testing during a session.
+# Deliberately test-only for now: a full `next build` check needs real
+# NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY values as
+# GitHub Actions secrets (Settings -> Secrets and variables -> Actions)
+# to avoid a build that fails on missing env vars rather than a real
+# bug — add those secrets later and extend this workflow with a build
+# step if you want that stricter check too.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test
