@@ -7,6 +7,7 @@ import ChipInput from './ChipInput';
 import StarRating from './StarRating';
 import ActionMenu from './ActionMenu';
 import { currencySymbol } from '@/lib/currency';
+import { buildGameSavePayload } from '@/lib/buildGameSavePayload';
 import { createClient } from '@/lib/supabaseClient';
 import { buildPriceQuery } from '@/lib/marketPrice';
 import { marketplaceForCurrency } from '@/lib/ebayMarketplace';
@@ -1015,117 +1016,16 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
     if (!form.title.trim()) return;
     setSaving(true);
     setSaveError('');
-    const result = await onSave({
-      ...form,
-      title: form.title.trim(),
-      price: form.price === '' ? null : parseFloat(form.price),
-      // Falls back to the current profile currency if somehow untagged
-      // (e.g. a Quick Add prefill that never touched the field's own
-      // onChange) — same "assume it's in the currency it's displayed in"
-      // rule this codebase already applied to every price before this
-      // column existed, just made explicit now instead of implicit.
-      price_currency: form.price === '' ? null : form.price_currency || currency,
-      purchase_date: form.purchase_date || null,
-      // Universal — unlike most of the fields below, not cleared per type,
-      // since any item type can have a genuine original release year (see
-      // the field's own comment above for why this isn't type-gated).
-      release_year: form.release_year === '' || form.release_year == null ? null : parseInt(form.release_year, 10),
-      // keep the fields that don't apply to this type cleared out
-      platforms: isGame ? form.platforms : [],
-      play_status: isGame ? form.play_status : 'backlog',
-      condition: isComic ? '' : form.condition,
-      series: isComic ? form.series : '',
-      issue_number: isComic ? form.issue_number : '',
-      publisher: isComic || isCard || isVinyl || isMediaLike || isConsole || isFunko || isLego || isManga ? form.publisher : '',
-      writer: isComic || isMediaLike || isManga ? form.writer : '',
-      artist: isComic || isVinyl ? form.artist : '',
-      grade: isComic || isCard || isConsole || isFunko || isLego ? form.grade : '',
-      is_variant: isComic || isCard || isFunko || isLego ? form.is_variant : false,
-      variant_notes: isComic || isCard || isFunko || isLego ? form.variant_notes : '',
-      // Whether this LEGO set has actually been assembled — a genuinely
-      // LEGO-specific concept (unlike fully_completed's "beyond play
-      // status/condition" scope, which already applies to every type),
-      // so it's scoped to isLego only rather than reusing fully_completed
-      // and conflating "I have all the pieces" with "I've built it."
-      // Requested directly (Sep 2026, alongside the minifig/master-set
-      // upgrades): "i like the idea of being able to mark a set as built
-      // or not" — scoped to a plain checkbox rather than a multi-state
-      // field or piece-count progress, Taylor's own pick from the choices
-      // offered.
-      built: isLego ? form.built : false,
-      format: isVinyl || isMediaLike || isConsole ? form.format : '',
-      edition: isVinyl || isMediaLike || isConsole ? form.edition : '',
-      card_set: isCard || isFunko || isLego || isManga ? form.card_set : '',
-      card_number: isCard || isFunko || isLego || isManga ? form.card_number : '',
-      player_name: isCard || isFunko || isLego ? form.player_name : '',
-      region: isGame || isConsole ? form.region : '',
-      completeness: isGame || isConsole ? form.completeness : '',
-      // A console, a Funko Pop, or a VHS tape is always a physical object
-      // you own — "digital" here means something different for games (no
-      // physical copy exists at all), which doesn't apply, so it's never
-      // set for these types regardless of what the (hidden, for all
-      // three) selector says. VHS joined this list Sep 2026 — found while
-      // auditing every "built for one type, silently extended to all"
-      // assumption after the CeX/Amazon buy-link fixes: unlike DVD/CD/
-      // Book/Vinyl, which genuinely have digital editions, there is no
-      // such thing as a digital VHS tape, but VHS had been left off this
-      // list since it shipped, so the Copy field was silently offering
-      // "Digital" for it — which then made buildPriceQuery
-      // (lib/marketPrice.js) treat that VHS as having no resale market at
-      // all (disabling "Check eBay price" and the wishlist buy links) and
-      // excluded it from lib/valueSnapshot.js's collection-value estimate.
-      // LEGO joined this list when the type shipped (Sep 2026) for the
-      // same reason — a LEGO set is always a physical object.
-      copy_type: isConsole || isFunko || isVhs || isLego ? 'physical' : form.copy_type,
-      // Switching Copy to Digital hides the price-check UI, but a value
-      // set earlier (while it was still Physical, or before this field was
-      // touched at all) would otherwise sit there stale — there's no eBay
-      // resale market for a digital copy, so it shouldn't show a value.
-      market_price: form.copy_type === 'digital' && !isConsole && !isFunko && !isVhs && !isLego ? null : form.market_price,
-      market_price_checked_at:
-        form.copy_type === 'digital' && !isConsole && !isFunko && !isVhs && !isLego ? null : form.market_price_checked_at,
-      market_price_currency:
-        form.copy_type === 'digital' && !isConsole && !isFunko && !isVhs && !isLego ? null : form.market_price_currency,
-      trophy_platinum: isGame ? form.trophy_platinum : false,
-      trophy_completion: isGame
-        ? form.trophy_completion === '' || form.trophy_completion == null
-          ? null
-          : Math.max(0, Math.min(100, parseFloat(form.trophy_completion)))
-        : null,
-      // Only meaningful for a wishlist item — cleared if ownership changes
-      // away from Wishlist.
-      price_alert_threshold:
-        form.ownership === 'wishlist' && form.price_alert_threshold !== ''
-          ? parseFloat(form.price_alert_threshold)
-          : null,
-      price_alert_threshold_currency:
-        form.ownership === 'wishlist' && form.price_alert_threshold !== ''
-          ? form.price_alert_threshold_currency || currency
-          : null,
-      // Same rule as price_alert_threshold above — only meaningful on a
-      // wishlist row, cleared if ownership changes away from Wishlist so a
-      // stale "High priority" doesn't linger once something's actually
-      // owned (see ROADMAP.md "Gift list items have no priority/ranking").
-      wishlist_priority:
-        form.ownership === 'wishlist' && form.wishlist_priority !== ''
-          ? parseInt(form.wishlist_priority, 10)
-          : null,
-      // "For sale" is owned-items-only (see ROADMAP.md "'For sale' flag on
-      // owned items, shown on your profile" — distinct from the wishlist-
-      // only gift list above). Cleared if ownership changes away from
-      // Owned, and asking_price is cleared whenever the checkbox itself
-      // is off, same "don't leave a stale value behind" rule as
-      // price_alert_threshold/wishlist_priority.
-      for_sale: form.ownership === 'owned' ? form.for_sale : false,
-      asking_price:
-        form.ownership === 'owned' && form.for_sale && form.asking_price !== ''
-          ? parseFloat(form.asking_price)
-          : null,
-      asking_price_currency:
-        form.ownership === 'owned' && form.for_sale && form.asking_price !== ''
-          ? form.asking_price_currency || currency
-          : null,
-    });
+    // The actual field-clearing/parsing rules live in
+    // lib/buildGameSavePayload.js now (Dec 2026, ROADMAP.md item 15) — a
+    // pure, unit-tested function, extracted from what used to be a large
+    // inline object literal here, so the type/ownership-dependent rules
+    // below (platforms clearing, market_price nulling, for_sale/
+    // asking_price/wishlist_priority/price_alert_threshold clearing,
+    // copy_type physical-locking, etc.) are covered by
+    // lib/buildGameSavePayload.test.js instead of only by hand-testing
+    // through this form.
+    const result = await onSave(buildGameSavePayload(form, currency));
     setSaving(false);
     if (result?.error) {
       setSaveError(result.error);
