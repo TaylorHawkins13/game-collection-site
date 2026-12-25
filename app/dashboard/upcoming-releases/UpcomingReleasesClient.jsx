@@ -47,9 +47,18 @@ function formatReleaseDate(ts) {
 }
 
 function entryLabel(entry) {
-  if (entry.itemType === 'game') return entry.name;
+  // A trading_card entry is a whole upcoming Magic set, not a specific
+  // card — same "just show its name" shape as a game, not a comic issue's
+  // number + title.
+  if (entry.itemType === 'game' || entry.itemType === 'trading_card') return entry.name;
   const issueLabel = entry.number ? `#${entry.number}` : '';
   return [issueLabel, entry.title].filter(Boolean).join(': ') || entry.seriesName;
+}
+
+function entryTypeLabel(entry) {
+  if (entry.itemType === 'game') return 'Game';
+  if (entry.itemType === 'trading_card') return 'Trading cards';
+  return 'Comic';
 }
 
 // Named/labeled "Upcoming Releases" in the UI (Sep 2026) — see page.js's
@@ -90,9 +99,10 @@ export default function UpcomingReleasesClient({ groups, currency }) {
         <div style={{ flex: 1 }}>
           <h1 style={{ fontSize: 'var(--fs-5xl)', margin: '0 0 4px' }}>Upcoming releases</h1>
           <p className="sub" style={{ margin: 0 }}>
-            Upcoming games in the genres and on the platforms you already collect, plus upcoming issues for the
-            comic series you already own something from — type in an expected price to track what&apos;s coming up
-            in your budget.
+            Upcoming games in the genres and on the platforms you already collect, upcoming issues for the comic
+            series you already own something from, and — if you collect Magic: The Gathering — the next Magic sets
+            on the way, so far the only trading card game with a real way to check — type in an expected price to
+            track what&apos;s coming up in your budget.
           </p>
         </div>
       </div>
@@ -116,8 +126,8 @@ export default function UpcomingReleasesClient({ groups, currency }) {
         <div className="form-card" style={{ marginTop: 16, maxWidth: 'none' }}>
           <div className="sub" style={{ margin: 0 }}>
             Nothing upcoming yet. This fills in automatically once you&apos;ve logged a game or two (so we know which
-            genres and platforms to check) or a comic series, and the weekly refresh has had a chance to run — can
-            take up to a week to show up here the first time.
+            genres and platforms to check), a comic series, or a Magic: The Gathering card, and the weekly refresh
+            has had a chance to run — can take up to a week to show up here the first time.
           </div>
         </div>
       )}
@@ -150,7 +160,7 @@ export default function UpcomingReleasesClient({ groups, currency }) {
                     {entryLabel(entry)}
                   </div>
                   <div className="sub" style={{ margin: 0 }}>
-                    {entry.seriesName} · {formatReleaseDate(entry.releaseTs)} · {entry.itemType === 'game' ? 'Game' : 'Comic'}
+                    {entry.seriesName} · {formatReleaseDate(entry.releaseTs)} · {entryTypeLabel(entry)}
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>

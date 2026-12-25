@@ -1904,7 +1904,7 @@ create trigger item_reviews_rate_limit
 -- to expose it to anon/authenticated directly.
 create table if not exists upcoming_release_cache (
   series_key text primary key,
-  item_type text not null check (item_type in ('game', 'comic')),
+  item_type text not null check (item_type in ('game', 'comic', 'trading_card')),
   series_name text not null,
   entries jsonb not null default '[]',
   refreshed_at timestamptz not null default now()

@@ -28,7 +28,12 @@ export const metadata = {
 // series the signed-in user owns something from. A game no longer does —
 // it shows up if it's an upcoming, currently-hyped release on a platform
 // or in a genre this user's own collection already touches, whether or
-// not it has anything to do with a specific franchise they own.
+// not it has anything to do with a specific franchise they own. A
+// trading_card is simpler still (added Dec 2026, ROADMAP.md item 29):
+// owning any card with publisher 'Magic: The Gathering' is enough to
+// surface every announced-but-unreleased Magic set — see
+// lib/scryfallSetLookup.js's getUpcomingMtgSets for why this only exists
+// for Magic and not the app's other trading-card games.
 //
 // Server/client split mirrors app/dashboard/catalogue/page.js: this does
 // the narrow data fetch + resolution server-side, UpcomingReleasesClient
@@ -47,9 +52,9 @@ export default async function UpcomingReleasesPage() {
     supabase.from('profiles').select('currency').eq('id', user.id).single(),
     supabase
       .from('games')
-      .select('item_type, series, platforms, genre')
+      .select('item_type, series, platforms, genre, publisher')
       .eq('user_id', user.id)
-      .in('item_type', ['game', 'comic']),
+      .in('item_type', ['game', 'comic', 'trading_card']),
   ]);
 
   const series = distinctTrackedSeries(games || []);

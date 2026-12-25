@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabaseAdmin';
 import { getUpcomingGamesForPlatform, getUpcomingGamesForGenre } from '@/lib/igdbUpcomingByInterest';
 import { getUpcomingComicIssues } from '@/lib/comicVineSeriesLookup';
+import { getUpcomingMtgSets } from '@/lib/scryfallSetLookup';
 import { distinctTrackedSeries, buildSeriesKey, buildResolvedInterestKey } from '@/lib/upcomingReleases';
 import { notifyCronFailure } from '@/lib/cronAlert';
 import { recordCronRun } from '@/lib/cronHeartbeat';
@@ -36,6 +37,15 @@ export const maxDuration = 60;
 // A platform/genre string that doesn't resolve to anything real on IGDB
 // (a typo, a genuinely obscure/regional platform) is just skipped, same
 // as a title that never resolved to a franchise used to be.
+//
+// Trading cards joined Dec 2026 (ROADMAP.md item 29, confirmed directly
+// rather than assumed — see lib/scryfallSetLookup.js's getUpcomingMtgSets
+// module comment): an account counts as tracking Magic if any of its
+// trading_card rows has publisher === 'Magic: The Gathering' (set by
+// auto-fill — see lib/upcomingReleases.js's MTG_PUBLISHER comment), cached
+// under `trading_card_tcg:mtg`. Pokémon/TCGdex was checked the same way
+// and does not expose unreleased sets ahead of time, so it isn't tracked
+// here; sports cards and other TCGs have no comparable source at all.
 //
 // Still pools across ALL users, not per-account (see
 // distinctTrackedSeries) — rather than being wasteful, this pooling is
@@ -96,8 +106,8 @@ export async function GET(request) {
   // comment above, games are tracked by platform/genre now, not by title.
   const { data: rows, error } = await admin
     .from('games')
-    .select('item_type, series, platforms, genre')
-    .in('item_type', ['game', 'comic']);
+    .select('item_type, series, platforms, genre, publisher')
+    .in('item_type', ['game', 'comic', 'trading_card']);
 
   if (error) {
     console.error('refresh-upcoming-releases: failed to load tracked series', error);
@@ -160,6 +170,8 @@ export async function GET(request) {
       let result;
       if (itemType === 'comic') {
         result = await getUpcomingComicIssues(value);
+      } else if (itemType === 'trading_card') {
+        result = await getUpcomingMtgSets();
       } else if (kind === 'platform') {
         result = await getUpcomingGamesForPlatform(value);
       } else {
