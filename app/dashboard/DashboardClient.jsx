@@ -2445,7 +2445,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
                     onClick={handleUpgradeToPro}
                     disabled={upgradingToPro}
                   >
-                    {upgradingToPro ? 'Starting checkout…' : 'Upgrade to Pro — $9.99 once'}
+                    {upgradingToPro ? 'Starting checkout…' : 'Upgrade to Pro — £9.99 once'}
                   </button>
                 </>
               )}
