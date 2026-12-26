@@ -27,6 +27,12 @@ create table if not exists profiles (
   -- pending. Signing back in during the window offers a way to clear
   -- this back to null instead.
   deletion_requested_at timestamptz,
+  -- Set once, the moment a Stripe checkout.session.completed webhook
+  -- confirms a real Pro purchase (see app/api/stripe/webhook) -- a
+  -- one-time lifetime unlock, not a subscription, so there's no
+  -- expiry/renewal column to go with it. Null means not Pro. See
+  -- lib/isPro.js for the one place this gets read.
+  pro_purchased_at timestamptz,
   created_at timestamptz not null default now()
 );
 

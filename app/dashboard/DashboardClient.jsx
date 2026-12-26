@@ -60,6 +60,7 @@ import { buildActivityEvents } from '@/lib/activityEvents';
 import { gamesToCsvRows } from '@/lib/csvExport';
 import { removeItemPhotos } from '@/lib/itemPhotoCleanup';
 import { GRACE_PERIOD_HOURS } from '@/lib/accountDeletion';
+import { isProUser } from '@/lib/isPro';
 
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024; // 3MB
 
@@ -301,7 +302,7 @@ export default function DashboardClient({ userId, profile, initialGames }) {
   // that should land somewhere more specific than the first tab.
   useEffect(() => {
     const tab = searchParams.get('settingsTab');
-    const validTab = ['profile', 'notifications', 'collecting', 'security', 'data'].includes(tab) ? tab : null;
+    const validTab = ['profile', 'notifications', 'collecting', 'security', 'data', 'pro'].includes(tab) ? tab : null;
     if (searchParams.get('settings') === '1' || validTab) {
       setShowSettings(true);
     }
@@ -310,6 +311,43 @@ export default function DashboardClient({ userId, profile, initialGames }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Stripe checkout's own success_url lands back here with ?upgraded=1 —
+  // see app/api/stripe/checkout. The actual Pro flag only ever gets set
+  // by the webhook (so this redirect landing is informational, not what
+  // grants Pro), but it's worth telling someone their purchase went
+  // through rather than leaving them on a silent redirect.
+  const [proUpgradeMsg, setProUpgradeMsg] = useState('');
+  useEffect(() => {
+    if (searchParams.get('upgraded') === '1') {
+      setProUpgradeMsg('Thanks for upgrading — your Pro features should appear within a few seconds.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [upgradingToPro, setUpgradingToPro] = useState(false);
+  const [proUpgradeError, setProUpgradeError] = useState('');
+  async function handleUpgradeToPro() {
+    setUpgradingToPro(true);
+    setProUpgradeError('');
+    try {
+      const res = await fetch('/api/stripe/checkout', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok && data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      if (data.error === 'not_configured') {
+        setProUpgradeError("Pro isn't available to purchase quite yet — check back soon.");
+      } else {
+        setProUpgradeError(data.error || "Couldn't start checkout — try again.");
+      }
+    } catch {
+      setProUpgradeError("Couldn't start checkout — try again.");
+    } finally {
+      setUpgradingToPro(false);
+    }
+  }
 
   // Arriving from a price-drop notification (?item=<id>) opens straight to
   // that item's detail view instead of leaving you to find it yourself —
@@ -1984,6 +2022,9 @@ export default function DashboardClient({ userId, profile, initialGames }) {
             <button type="button" className={`settings-tab${settingsTab === 'data' ? ' active' : ''}`} onClick={() => setSettingsTab('data')}>
               Data &amp; danger zone
             </button>
+            <button type="button" className={`settings-tab${settingsTab === 'pro' ? ' active' : ''}`} onClick={() => setSettingsTab('pro')}>
+              Pro
+            </button>
           </div>
 
           {settingsTab === 'collecting' && (
@@ -2379,6 +2420,36 @@ export default function DashboardClient({ userId, profile, initialGames }) {
                 )}
               </div>
             </>
+          )}
+
+          {settingsTab === 'pro' && (
+            <div className="field">
+              <label>Shelf Life Pro</label>
+              {isProUser(profile) ? (
+                <p className="sub" style={{ marginTop: 0 }}>
+                  You already own Pro — thanks for supporting the site. It&apos;s a one-time purchase, so there&apos;s
+                  nothing to renew or manage here.
+                </p>
+              ) : (
+                <>
+                  <p className="sub" style={{ marginTop: 0 }}>
+                    A one-time purchase (not a subscription — pay once, keep it forever) that unlocks a real
+                    generated PDF appraisal export, a vanity handle / verified-collector badge on your public
+                    profile, and an uncapped API rate limit.
+                  </p>
+                  {proUpgradeMsg && <div className="success-text" style={{ marginBottom: 10 }}>{proUpgradeMsg}</div>}
+                  {proUpgradeError && <div className="error-text" style={{ marginBottom: 10 }}>{proUpgradeError}</div>}
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={handleUpgradeToPro}
+                    disabled={upgradingToPro}
+                  >
+                    {upgradingToPro ? 'Starting checkout…' : 'Upgrade to Pro — $9.99 once'}
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </div>
       )}
