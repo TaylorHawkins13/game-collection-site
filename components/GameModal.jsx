@@ -121,7 +121,7 @@ const EMPTY = {
   asking_price_currency: null,
 };
 
-export default function GameModal({ game, duplicateOf, duplicateSource, currency, userId, onClose, onSave, onDelete, onDuplicate, suggestions, existingItems, onTypeUsed }) {
+export default function GameModal({ game, duplicateOf, duplicateSource, currency, userId, isPro, onClose, onSave, onDelete, onDuplicate, suggestions, existingItems, onTypeUsed }) {
   const sg = suggestions || {};
   const supabase = createClient();
   const [form, setForm] = useState(EMPTY);
@@ -296,7 +296,9 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
   }
 
   const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5MB
-  const MAX_PHOTOS = 4;
+  // Pro perk (ROADMAP item 30): a real, usable cap increase rather than a
+  // cosmetic one — everyone else stays at the original 4.
+  const MAX_PHOTOS = isPro ? 12 : 4;
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const [coverPhotoUploading, setCoverPhotoUploading] = useState(false);
@@ -1919,6 +1921,11 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
                   <input id="gm-condition-photo-file" type="file" accept="image/*" onChange={handlePhotoFile} disabled={photoUploading} />
                   {photoUploading && <span className="sub" style={{ margin: 0 }}>Uploading…</span>}
                 </div>
+              )}
+              {!isPro && (form.condition_photos?.length || 0) >= MAX_PHOTOS && (
+                <p className="sub" style={{ margin: '4px 0 0' }}>
+                  Pro raises this to 12 photos per item.
+                </p>
               )}
               {photoError && <div className="error-text">{photoError}</div>}
             </>

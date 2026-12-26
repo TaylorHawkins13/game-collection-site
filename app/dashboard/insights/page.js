@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabaseServer';
 import InsightsClient from './InsightsClient';
+import { isProUser } from '@/lib/isPro';
 
 export const metadata = {
   title: 'Collection Insights',
@@ -18,7 +19,7 @@ export default async function InsightsPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('currency')
+    .select('currency, pro_purchased_at')
     .eq('id', user.id)
     .single();
 
@@ -38,5 +39,12 @@ export default async function InsightsPage() {
 
   const rates = Object.fromEntries((rateRows || []).map((r) => [r.code, r.rate_to_usd]));
 
-  return <InsightsClient games={games || []} currency={profile?.currency || 'USD'} rates={rates} />;
+  return (
+    <InsightsClient
+      games={games || []}
+      currency={profile?.currency || 'USD'}
+      rates={rates}
+      isPro={isProUser(profile)}
+    />
+  );
 }

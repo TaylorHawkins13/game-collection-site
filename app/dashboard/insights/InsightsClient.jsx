@@ -11,6 +11,11 @@ const MONTH_NAMES = [
 
 const PLAY_STATUS_LABELS = { backlog: 'Backlog', playing: 'Playing', completed: 'Completed', abandoned: 'Abandoned' };
 
+// Module-scope (not recreated every render) — see the Pro "Value
+// distribution" panel below, which buckets owned/priced items by these
+// edges.
+const VALUE_BUCKET_EDGES = [10, 25, 50, 100, 250];
+
 // Same "market price if checked, purchase price otherwise" blend as
 // lib/valueSnapshot.js's estimateCollectionValue, converted into
 // `targetCurrency` using `rates` (see ROADMAP.md "Live currency
@@ -71,7 +76,7 @@ function BarList({ rows, formatValue = (v) => v, emptyText, limit = 8 }) {
   );
 }
 
-export default function InsightsClient({ games, currency, rates }) {
+export default function InsightsClient({ games, currency, rates, isPro }) {
   const owned = useMemo(() => games.filter((g) => g.ownership === 'owned'), [games]);
 
   const byType = useMemo(() => {
@@ -151,6 +156,47 @@ export default function InsightsClient({ games, currency, rates }) {
     });
     return MONTH_NAMES.map((label, i) => ({ label, value: counts[i] })).filter((r) => r.value > 0);
   }, [owned]);
+
+  // Pro perk (ROADMAP item 30) — two panels that go deeper than the free
+  // ones just above rather than duplicating them: "Spending by month" is
+  // capped to a rolling 12 months, so this is the full history instead;
+  // and a value-distribution histogram is a genuinely different lens
+  // (how many cheap items vs. how many expensive ones) that nothing else
+  // on this page shows.
+  const spendingByYear = useMemo(() => {
+    const sums = {};
+    owned.forEach((g) => {
+      if (g.copy_type === 'digital' || !g.purchase_date) return;
+      const raw = g.price != null ? g.price : 0;
+      if (raw <= 0) return;
+      const v = convertAmount(raw, g.price_currency || currency, currency, rates);
+      const d = new Date(g.purchase_date);
+      if (Number.isNaN(d.getTime())) return;
+      const year = d.getFullYear();
+      sums[year] = (sums[year] || 0) + v;
+    });
+    return Object.entries(sums)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, value]) => ({ label, value }));
+  }, [owned, currency, rates]);
+
+  const valueDistribution = useMemo(() => {
+    const edges = VALUE_BUCKET_EDGES;
+    const counts = new Array(edges.length + 1).fill(0);
+    owned.forEach((g) => {
+      if (g.copy_type === 'digital') return;
+      const v = itemValue(g, currency, rates);
+      if (v <= 0) return;
+      const bucket = edges.findIndex((edge) => v < edge);
+      counts[bucket === -1 ? edges.length : bucket] += 1;
+    });
+    const labels = [
+      `Under ${formatMoney(edges[0], currency)}`,
+      ...edges.slice(0, -1).map((edge, i) => `${formatMoney(edge, currency)}–${formatMoney(edges[i + 1], currency)}`),
+      `${formatMoney(edges[edges.length - 1], currency)}+`,
+    ];
+    return labels.map((label, i) => ({ label, value: counts[i] })).filter((r) => r.value > 0);
+  }, [owned, currency, rates]);
 
   // Type-specific "smart" widgets below (see ROADMAP.md/CHANGELOG.md) —
   // requested directly, right after the dashboard's shelf hero shipped:
@@ -277,6 +323,34 @@ export default function InsightsClient({ games, currency, rates }) {
             <p className="sub" style={{ marginTop: -6, marginBottom: 10 }}>Across every year, which calendar month you add the most.</p>
             <BarList rows={busiestMonth} emptyText="Nothing to show yet." limit={12} />
           </div>
+
+          {isPro ? (
+            <>
+              <div className="insights-panel">
+                <h2>Spending by year</h2>
+                <p className="sub" style={{ marginTop: -6, marginBottom: 10 }}>
+                  Full history, not capped to the last 12 months like "Spending by month" above.
+                </p>
+                <BarList rows={spendingByYear} formatValue={(v) => formatMoney(v, currency)} emptyText="No purchase prices with dates logged yet." limit={20} />
+              </div>
+
+              <div className="insights-panel">
+                <h2>Value distribution</h2>
+                <p className="sub" style={{ marginTop: -6, marginBottom: 10 }}>
+                  How many owned items fall into each price range, digital items excluded.
+                </p>
+                <BarList rows={valueDistribution} emptyText="No priced items yet." />
+              </div>
+            </>
+          ) : (
+            <div className="insights-panel">
+              <h2>Spending by year &amp; value distribution</h2>
+              <p className="sub" style={{ marginTop: -6, marginBottom: 0 }}>
+                Two deeper breakdowns — full purchase history by year, and how your collection's value is spread
+                across price ranges — are part of Shelf Life Pro. See Settings → Pro.
+              </p>
+            </div>
+          )}
         </div>
       )}
 

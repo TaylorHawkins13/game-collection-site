@@ -145,3 +145,34 @@ describe('GameModal — every item type shows its own fields with the right Copy
     }
   });
 });
+
+// ROADMAP item 30 (Pro tier): condition-photo cap is one of the real,
+// substantive Pro perks, not cosmetic — a free account stays capped at 4,
+// a Pro account gets 12. This locks in the isPro prop actually changing
+// MAX_PHOTOS, so a future refactor can't silently flatten the two back to
+// the same number without a test noticing.
+describe('GameModal — Pro raises the condition-photo cap', () => {
+  const fourPhotos = ['/a.jpg', '/b.jpg', '/c.jpg', '/d.jpg'];
+
+  it('shows the free-tier cap (4) for a non-Pro account', () => {
+    renderModal({ game: { id: 'g1', item_type: 'game', condition_photos: fourPhotos }, isPro: false });
+    expect(screen.getByText('Condition photos (4/4)')).toBeTruthy();
+  });
+
+  it('shows the Pro cap (12) for a Pro account with the same photos', () => {
+    renderModal({ game: { id: 'g1', item_type: 'game', condition_photos: fourPhotos }, isPro: true });
+    expect(screen.getByText('Condition photos (4/12)')).toBeTruthy();
+  });
+
+  it('still lets a Pro account add more past the old 4-photo cap (upload control stays visible, no upsell text)', () => {
+    renderModal({ game: { id: 'g1', item_type: 'game', condition_photos: fourPhotos }, isPro: true });
+    expect(document.getElementById('gm-condition-photo-file')).toBeTruthy();
+    expect(screen.queryByText('Pro raises this to 12 photos per item.')).toBeNull();
+  });
+
+  it('shows the free-tier upsell hint once a non-Pro account hits its cap', () => {
+    renderModal({ game: { id: 'g1', item_type: 'game', condition_photos: fourPhotos }, isPro: false });
+    expect(screen.getByText('Pro raises this to 12 photos per item.')).toBeTruthy();
+    expect(document.getElementById('gm-condition-photo-file')).toBeFalsy();
+  });
+});

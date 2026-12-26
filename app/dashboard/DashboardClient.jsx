@@ -61,6 +61,7 @@ import { gamesToCsvRows } from '@/lib/csvExport';
 import { removeItemPhotos } from '@/lib/itemPhotoCleanup';
 import { GRACE_PERIOD_HOURS } from '@/lib/accountDeletion';
 import { isProUser } from '@/lib/isPro';
+import { isNativeAppShell } from '@/lib/isNativeAppShell';
 
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024; // 3MB
 
@@ -327,6 +328,21 @@ export default function DashboardClient({ userId, profile, initialGames }) {
 
   const [upgradingToPro, setUpgradingToPro] = useState(false);
   const [proUpgradeError, setProUpgradeError] = useState('');
+
+  // Apple requires a purchase that unlocks something inside a native app to
+  // go through Apple's own In-App Purchase system, not a third party like
+  // Stripe. Rather than build real StoreKit support, Pro simply isn't
+  // purchasable from inside the installed native App Store app at all --
+  // see lib/isNativeAppShell.js. Starts false (matches server-rendered
+  // output, avoiding a hydration mismatch) and flips after mount if the
+  // real user agent matches, so there's a brief instant where the button
+  // could render before this resolves -- not a concern here since nothing
+  // is actually clickable/purchasable until this effect has already run
+  // long before a person could tap it.
+  const [isNativeApp, setIsNativeApp] = useState(false);
+  useEffect(() => {
+    setIsNativeApp(isNativeAppShell());
+  }, []);
   async function handleUpgradeToPro() {
     setUpgradingToPro(true);
     setProUpgradeError('');
@@ -2430,12 +2446,17 @@ export default function DashboardClient({ userId, profile, initialGames }) {
                   You already own Pro — thanks for supporting the site. It&apos;s a one-time purchase, so there&apos;s
                   nothing to renew or manage here.
                 </p>
+              ) : isNativeApp ? (
+                <p className="sub" style={{ marginTop: 0 }}>
+                  Pro isn&apos;t available to purchase from within the app.
+                </p>
               ) : (
                 <>
                   <p className="sub" style={{ marginTop: 0 }}>
                     A one-time purchase (not a subscription — pay once, keep it forever) that unlocks a real
-                    generated PDF appraisal export, a vanity handle / verified-collector badge on your public
-                    profile, and an uncapped API rate limit.
+                    generated PDF appraisal export, more condition photos per item, deeper Collection Insights
+                    analytics, a vanity handle / verified-collector badge on your public profile, and an uncapped
+                    API rate limit.
                   </p>
                   {proUpgradeMsg && <div className="success-text" style={{ marginBottom: 10 }}>{proUpgradeMsg}</div>}
                   {proUpgradeError && <div className="error-text" style={{ marginBottom: 10 }}>{proUpgradeError}</div>}
