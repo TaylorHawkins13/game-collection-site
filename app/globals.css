@@ -911,6 +911,31 @@ button:disabled {
 .btn-primary:hover {
   opacity: 0.92;
 }
+/* "Pulse to confirm" (CHANGELOG.md, Dec 2026) — GameModal's Save button
+   on a successful save, replacing what used to be an instant disappear.
+   --accent-2 (mint) is this codebase's existing success color (see
+   .success-text above) rather than a new one invented just for this.
+   button:disabled's blanket opacity: 0.5 would otherwise dim this right
+   when it's supposed to read as a confirmation, not a disabled state —
+   overridden back to fully opaque here. */
+.btn-save-pulse,
+.btn-save-pulse:disabled {
+  background: var(--accent-2);
+  color: var(--ink);
+  opacity: 1;
+  animation: save-confirm-pulse 0.4s ease;
+}
+@keyframes save-confirm-pulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
 
 .btn-ghost {
   background: var(--card);

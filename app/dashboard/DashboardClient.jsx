@@ -996,9 +996,10 @@ export default function DashboardClient({ userId, profile, initialGames }) {
       if (error) return { error: error.message };
       if (data) {
         setGames((gs) => gs.map((g) => (g.id === data.id ? data : g)));
-        setModalGame(undefined);
-        setDuplicateOf(undefined);
-        setDuplicateSource(null);
+        // GameModal now owns closing the modal after a successful save (see
+        // its own "pulse to confirm" comment, CHANGELOG.md Dec 2026) — it
+        // holds a brief confirming beat before calling onClose itself,
+        // rather than vanishing the instant this resolves.
         checkTrophies();
         logActivity(buildActivityEvents(userId, data.id, modalGame, data));
       }
@@ -1012,13 +1013,6 @@ export default function DashboardClient({ userId, profile, initialGames }) {
       if (error) return { error: error.message };
       if (data) {
         setGames((gs) => [...gs, data]);
-        setModalGame(undefined);
-        // Also clear these here, not just on the update branch above —
-        // left unset otherwise, a stale duplicateOf/duplicateSource from
-        // this save would silently reappear the next time "+ Add Item"
-        // (a genuinely blank form) gets clicked.
-        setDuplicateOf(undefined);
-        setDuplicateSource(null);
         checkTrophies();
         logActivity(buildActivityEvents(userId, data.id, null, data));
       }

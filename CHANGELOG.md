@@ -782,3 +782,27 @@ Two more findings from this same round, checked and deliberately **not** acted o
 - **Fixed: the Pro upgrade button's price text said "$9.99" but the actual Stripe price is £9.99.** Taylor's Stripe account is UK-based, so the one-off Shelf Life Pro price was created in GBP (£9.99) rather than USD. The Settings → Pro tab's button now says "Upgrade to Pro — £9.99 once" to match. 222/222 tests still passing (no logic touched, text only); verified via `npx esbuild`.
 
 - **Pro tier: Apple compliance fix, plus two more real perks.** Apple requires an in-app purchase of digital content to go through Apple's own In-App Purchase system, not a third party like Stripe — since the native App Store app is just the website wrapped in a thin shell, the Pro upgrade button now simply doesn't render at all when running inside that installed native app (`lib/isNativeAppShell.js`, detecting `WebView.swift`'s distinctive `PWAShell` user-agent suffix). It stays available in a regular browser and in "Add to Home Screen"/"Add to Dock" installs, since neither is distributed through the App Store. Someone who already owns Pro still sees their Pro status everywhere, including inside the native app — only the purchase button is hidden there. Also added two more substantive Pro perks beyond the original three: condition photos are now capped at 12 per item for Pro accounts instead of the free-tier 4 (`GameModal.jsx`'s `MAX_PHOTOS`), and Collection Insights gets two new panels for Pro — "Spending by year" (full purchase history, not capped to the rolling 12 months "Spending by month" already shows) and "Value distribution" (a histogram of owned items by price bracket). 11 new tests (`lib/isNativeAppShell.test.js`, new cases in `GameModal.test.jsx`, new `InsightsClient.test.jsx`), 233/233 passing.
+
+- **Added: a "pulse to confirm" animation on save.** Hitting Save on an
+  item used to make the whole modal vanish the instant Supabase
+  responded — no visible confirmation beat at all, just an abrupt swap
+  back to the dashboard. Taylor asked for a motion-design/AI-slop review
+  of two reference videos; after auditing the real codebase against both
+  (most of the "AI slop" checklist was already absent — no fake stats, no
+  sparkle icons, no "seamless" copy, modals already dim+blur their
+  backdrop), this was the one genuine, concrete gap from the motion-design
+  side ("pulse to confirm" — a success state should animate, not
+  instant-swap). On a successful save the button itself now swaps to a
+  checkmark + "Saved" with a brief scale-pulse (mint/`--accent-2`, this
+  codebase's existing success color) and holds for 600ms (150ms under
+  `prefers-reduced-motion: reduce`) before the modal actually closes.
+  `DashboardClient.jsx`'s own `handleSave` no longer closes the modal on
+  success — `GameModal.jsx` now owns that, so the existing
+  Cancel/overlay-click `onClose` (which already cleared
+  `modalGame`/`duplicateOf`/`duplicateSource` together) is unchanged and
+  still the only place that cleanup happens. On a failed save, nothing
+  about this changes — the existing error-message path is untouched. 4
+  new tests (fake timers + a `window.matchMedia` stub, since jsdom has no
+  real implementation) cover the confirmation text, the close delay, the
+  reduced-motion shortcut, and that a failed save neither pulses nor
+  auto-closes. 237/237 tests passing.

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { X, Save } from 'lucide-react';
+import { X, Save, Check } from 'lucide-react';
 import ChipInput from './ChipInput';
 import StarRating from './StarRating';
 import ActionMenu from './ActionMenu';
@@ -126,6 +126,20 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
   const supabase = createClient();
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  // "Pulse to confirm" (see CHANGELOG.md, Dec 2026) — a successful save
+  // holds the modal open for one brief confirming beat (checkmark + pulse
+  // on the Save button) instead of vanishing the instant Supabase responds.
+  // DashboardClient.jsx's handleSave no longer closes the modal itself on
+  // success — this is now the only thing that calls onClose() after a
+  // save. The cleanup effect below clears the pending timer if the whole
+  // modal unmounts some other way (e.g. Cancel/overlay-click) mid-pulse.
+  const [justSaved, setJustSaved] = useState(false);
+  const closeTimerRef = useRef(null);
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
   const [saveError, setSaveError] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchHint, setSearchHint] = useState('');
@@ -1066,6 +1080,18 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
           // ignore — localStorage can throw in some private-browsing setups
         }
       }
+      // Hold the confirming pulse briefly before actually closing —
+      // shortened under prefers-reduced-motion to roughly "flush state
+      // and go," matching the site-wide reduced-motion rule's own
+      // near-zero-rather-than-instant reasoning (see globals.css).
+      setJustSaved(true);
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      closeTimerRef.current = setTimeout(() => {
+        onClose();
+      }, reduceMotion ? 150 : 600);
     }
   }
 
@@ -2239,9 +2265,14 @@ export default function GameModal({ game, duplicateOf, duplicateSource, currency
               <X aria-hidden="true" />
               Cancel
             </button>
-            <button className="btn-primary" type="button" onClick={handleSave} disabled={saving || !form.title.trim()}>
-              <Save aria-hidden="true" />
-              {saving ? 'Saving…' : 'Save Item'}
+            <button
+              className={`btn-primary${justSaved ? ' btn-save-pulse' : ''}`}
+              type="button"
+              onClick={handleSave}
+              disabled={saving || justSaved || !form.title.trim()}
+            >
+              {justSaved ? <Check aria-hidden="true" /> : <Save aria-hidden="true" />}
+              {justSaved ? 'Saved' : saving ? 'Saving…' : 'Save Item'}
             </button>
           </div>
         </div>

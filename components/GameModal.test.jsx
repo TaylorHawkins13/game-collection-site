@@ -16,8 +16,8 @@
 // through it, but nothing here types a long enough title to trigger that
 // debounce, so the stub just needs to exist and not throw.
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach } from 'vitest';
 import GameModal from './GameModal';
 
 vi.mock('@/lib/supabaseClient', () => {
@@ -174,5 +174,96 @@ describe('GameModal — Pro raises the condition-photo cap', () => {
     renderModal({ game: { id: 'g1', item_type: 'game', condition_photos: fourPhotos }, isPro: false });
     expect(screen.getByText('Pro raises this to 12 photos per item.')).toBeTruthy();
     expect(document.getElementById('gm-condition-photo-file')).toBeFalsy();
+  });
+});
+
+// "Pulse to confirm" (see CHANGELOG.md, Dec 2026) — a successful save now
+// holds the modal open for one brief confirming beat instead of vanishing
+// the instant Supabase responds. jsdom has no real window.matchMedia, so
+// it's stubbed here; fake timers control the setTimeout this introduces
+// without actually waiting 600ms per test.
+describe('GameModal — "pulse to confirm" after a successful save', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows a "Saved" confirmation instead of closing immediately', async () => {
+    const onClose = vi.fn();
+    const onSave = vi.fn(async () => ({}));
+    renderModal({ onSave, onClose });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hi' } });
+    await act(async () => {
+      fireEvent.click(screen.getByText('Save Item'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('calls onClose only after the confirmation pulse has held briefly', async () => {
+    const onClose = vi.fn();
+    const onSave = vi.fn(async () => ({}));
+    renderModal({ onSave, onClose });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hi' } });
+    await act(async () => {
+      fireEvent.click(screen.getByText('Save Item'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shortens the hold under prefers-reduced-motion instead of skipping it', async () => {
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const onClose = vi.fn();
+    const onSave = vi.fn(async () => ({}));
+    renderModal({ onSave, onClose });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hi' } });
+    await act(async () => {
+      fireEvent.click(screen.getByText('Save Item'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not pulse or auto-close when the save itself fails', async () => {
+    const onClose = vi.fn();
+    const onSave = vi.fn(async () => ({ error: 'nope' }));
+    renderModal({ onSave, onClose });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hi' } });
+    await act(async () => {
+      fireEvent.click(screen.getByText('Save Item'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Saved')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
